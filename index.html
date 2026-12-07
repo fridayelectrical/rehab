@@ -355,11 +355,12 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#ff8a00 !impor
         <div class="nav-label">Main</div>
         <button class="active" onclick="showTab('dashboard')">📊 Dashboard</button>
         <button onclick="showTab('linesHub')">📍 Project Sites</button>
-        <button onclick="showTab('stepsPage')">📝 To Do</button>
+        <button onclick="showTab('stepsPage')" style="border-left:6px solid #ff8a00">📝 To Do 69 kV</button>
         <button onclick="showTab('shutdownPage')">⚡ Shutdown</button>
         <button onclick="showTab('weekPage')">📅 This Week</button>
         <button onclick="showTab('roadsidePage')">🚚 Roadside Hauling</button>
-        <button onclick="showTab('to230Page')">🔌 230kV To Do</button>
+        <button onclick="showTab('to230Page')" style="border-left:6px solid #7c3aed">🔌 To Do 230 kV</button>
+        <button onclick="showTab('to350Page')" style="border-left:6px solid #0f766e">⚡ To Do 350 kV DC</button>
         <button onclick="showTab('poPage')">📄 PO</button>
         <button onclick="showTab('hwPage')">🔩 Line Hardware</button>
         <div class="nav-label">Management and Reports</div>
@@ -547,9 +548,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#ff8a00 !impor
             <h3>To Do prices</h3>
             <p class="small-note" style="margin:8px 0 12px">Ang <strong>Roadside, Excavation, Dragging</strong> ay may sariling presyo, at ang <strong>Anchor Screw / Lag</strong> ay presyo kada piraso. Pareho ito sa lahat ng Structure Type.</p>
             <div class="stages" id="pr-flat"></div>
-        <h3 style="margin-top:14px">🔌 230 kV</h3>
+        <h3 style="margin-top:14px;color:#7c3aed">🔌 230 kV</h3>
         <div id="pr-230"></div>
-        <h3 style="margin-top:14px">🔌 350 kV DC</h3>
+        <h3 style="margin-top:14px;color:#0f766e">⚡ 350 kV DC</h3>
         <div id="pr-350"></div>
         </div>
         <div class="card">
@@ -562,7 +563,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#ff8a00 !impor
 
     <!-- STEPS PAGE -->
     <section id="stepsPage">
-        <h2>📝 To Do</h2>
+        <h2 style="color:#c2410c">📝 To Do 69 kV</h2>
         <div class="card">
             <div class="grid">
                 <div><label>Project Site</label><select id="st-site" onchange="stepsSiteChanged()"></select></div>
@@ -683,13 +684,22 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#ff8a00 !impor
         </div>
     </section>
     <section id="to230Page">
-        <h2>🔌 230kV To Do</h2>
+        <h2 style="color:#7c3aed">🔌 To Do 230 kV</h2>
         <div class="card">
             <label>Project Site (230 kV)</label>
-            <select id="t230-site" onchange="render230()"></select>
+            <select id="t230-site" onchange="renderTo('230')"></select>
             <p class="small-note" style="margin-top:8px">Bawat structure ay may L1 at L2. Lagyan ng check ang linyang gagawin. Ang petsa at gumawa ay hiwalay para sa bawat linya.</p>
         </div>
         <div id="t230-list" style="margin-top:14px"></div>
+    </section>
+    <section id="to350Page">
+        <h2 style="color:#0f766e">⚡ To Do 350 kV DC</h2>
+        <div class="card">
+            <label>Project Site (230 kV)</label>
+            <select id="t350-site" onchange="renderTo('350')"></select>
+            <p class="small-note" style="margin-top:8px">Bawat structure ay may L1 at L2. Lagyan ng check ang linyang gagawin. Ang petsa at gumawa ay hiwalay para sa bawat linya.</p>
+        </div>
+        <div id="t350-list" style="margin-top:14px"></div>
     </section>
     <section id="weekPage">
         <h2>📅 This Week</h2>
@@ -2089,7 +2099,6 @@ function siteStructRows(lineId) {
 }
 function siteName(lineId) { return (lines.find(l => l.id === lineId) || {}).name || 'Site'; }
 const SITE_HEAD = ['Structure', 'Type', 'Poles', 'Roadside', 'Excavation', 'Dragging', 'Anchor', 'Erection', 'Transfer', 'Retrieve', 'Remarks'];
-const SITE_COLS = [17, 12, 10, 16, 16, 16, 16, 16, 16, 16, 39];
 function exportSiteExcel(lineId) {
     if(typeof XLSX === 'undefined') { alertMsg('Hindi ma-load ang Excel. I-check ang internet at i-refresh ang page.'); return; }
     const rows = siteStructRows(lineId);
@@ -2288,7 +2297,7 @@ function setPrice230(key, v) {
     lsSet('proj_prices_v5', JSON.stringify(prices));
 }
 // ----- Presyo ng 350 kV DC: Suspension at Tension, hauling insulator, at dagdag para sa 400 kN -----
-const K350 = [['roadside', 'Hauling insulator (roadside)'], ['toSite', 'Hauling insulator to site'], ['extra400', 'Dagdag para sa 400 kN (kada linya)']];
+const K350 = [['roadside', 'Hauling insulator (roadside)'], ['toSite', 'Hauling insulator to site'], ['tr', 'Transfer (kada linya)'], ['extra400', 'Dagdag para sa 400 kN (kada linya)']];
 function renderPrices350() {
     const box = document.getElementById('pr-350');
     if(!box) return;
@@ -3104,17 +3113,16 @@ document.addEventListener('change', function(e) {
 });
 // ----- Roadside Hauling: bawat biyahe ay may petsa, gumawa, at dami ng poste; sinisingil ayon sa bilang ng biyahe -----
 // ----- 230kV To Do: L1 at L2 ay magkahiwalay ang petsa, gumawa, at status -----
+const L350_STEPS = [['roadside', 'Hauling insulator (roadside)'], ['toSite', 'Hauling insulator to site'], ['tr', 'Transfer (kada linya)']];
 const L230_STEPS = [['roadside', 'Hauling insulator (roadside)'], ['toSite', 'Hauling insulator to site'], ['alpha', 'Change Alpha'], ['bravo', 'Change Bravo'], ['charlie', 'Change Charlie']];
-function line230s() { return lines.filter(l => l.kv === '230' || l.kv === '350'); }
-function l230Get(st, ln) { return (st.l230 && st.l230[ln]) || {}; }
 function l230Status(st, ln) {
     const l = (st.l230 || {})[ln] || {};
     if(!l.sel) return '—';
     const d = k => !!(l[k] && l[k].date);
     if(st.kvSite === '350') {
-        if(d('roadside') && d('toSite')) return 'COMPLETED';
+        if(d('roadside') && d('toSite') && d('tr')) return 'COMPLETED';
         if(d('roadside')) return 'ROADSIDE';
-        if(d('toSite')) return 'IN PROGRESS';
+        if(d('toSite') || d('tr')) return 'IN PROGRESS';
         return 'NOT STARTED';
     }
     if(d('roadside') && d('toSite') && d('alpha') && d('bravo') && d('charlie')) return 'COMPLETED';
@@ -3124,24 +3132,29 @@ function l230Status(st, ln) {
     return 'NOT STARTED';
 }
 function l230Set(stId, ln, key, field, val) {
-    const lid = document.getElementById('t230-site').value;
-    const st = (data[lid] || []).find(x => String(x.id) === String(stId));
-    if(!st) return;
+    let found = null;
+    lines.forEach(l => { const x = (data[l.id] || []).find(y => String(y.id) === String(stId)); if(x && !found) found = { st: x, kv: l.kv }; });
+    if(!found) return;
+    const st = found.st;
     st.l230 = st.l230 || {};
     st.l230[ln] = st.l230[ln] || {};
     if(key === 'sel') { st.l230[ln].sel = !!val; }
     else {
-        const targets = st.kvSite === '350' ? ['l1', 'l2'].filter(x => (st.l230[x] || {}).sel) : [ln];
+        const shared = st.kvSite === '350' && key !== 'tr';
+        const targets = shared ? ['l1', 'l2'].filter(x => (st.l230[x] || {}).sel) : [ln];
         targets.forEach(x => { st.l230[x] = st.l230[x] || {}; st.l230[x][key] = st.l230[x][key] || {}; st.l230[x][key][field] = val; });
     }
     saveAllData();
-    render230();
+    renderTo(found.kv === '350' ? '350' : '230');
 }
-function render230() {
-    const sel = document.getElementById('t230-site');
-    const box = document.getElementById('t230-list');
+function render230() { renderTo('230'); }
+function render350() { renderTo('350'); }
+function renderTo(kv) {
+    const pre = kv === '350' ? 't350' : 't230';
+    const sel = document.getElementById(pre + '-site');
+    const box = document.getElementById(pre + '-list');
     if(!sel || !box) return;
-    const sites = line230s();
+    const sites = lines.filter(l => l.kv === kv);
     const keep = sel.value;
     sel.innerHTML = sites.map(l => '<option value="' + l.id + '">' + escapeHtml(l.name) + '</option>').join('');
     if(keep && sites.some(l => l.id === keep)) sel.value = keep;
@@ -3159,11 +3172,10 @@ function render230() {
             '<div style="display:flex;gap:14px;margin:6px 0">' +
             ['l1', 'l2'].map(ln => '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" ' + ((sel[ln] || {}).sel ? 'checked ' : '') +
                 'onchange="l230Set(\'' + st.id + '\', \'' + ln + '\', \'sel\', \'\', this.checked)"> ' + ln.toUpperCase() + '</label>').join('') + '</div>';
-        const both = !!((sel.l1 || {}).sel && (sel.l2 || {}).sel);
-        const rows = ['l1', 'l2'].filter(ln => (sel[ln] || {}).sel && (st.kvSite !== '350' || ln === ((sel.l1 || {}).sel ? 'l1' : 'l2'))).map(ln => {
-            const lbl = (st.kvSite === '350' && both) ? 'L1 + L2' : ln.toUpperCase();
+        const rows = ['l1', 'l2'].filter(ln => (sel[ln] || {}).sel).map(ln => {
+            const lbl = ln.toUpperCase();
             return '<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #cbd5e1"><strong>' + lbl + '</strong>' +
-                L230_STEPS.filter(([key]) => st.kvSite !== '350' || key === 'roadside' || key === 'toSite').map(([key, label]) => {
+                (st.kvSite === '350' ? L350_STEPS : L230_STEPS).map(([key, label]) => {
                     const v = (sel[ln] || {})[key] || {};
                     return '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:6px;align-items:center">' +
                         '<small>' + label + '</small>' +
@@ -3721,7 +3733,6 @@ async function deleteType230(name) {
     renderTypes230();
 }
 // Pangalan ng bilang ng unit ayon sa kV ng site: Tower (230 kV) o Poste (69 kV)
-function unitWord(line) { return line && line.kv === '230' ? 'Tower' : 'Poste'; }
 // Detalye ng 230 kV kada linya: status at petsa ng bawat hakbang (blangko kung wala)
 function l230Detail(item) {
     if(!item.l230) return '';
@@ -4068,6 +4079,7 @@ function showTab(id) {
     if(id === 'weekPage') renderWeek();
     if(id === 'roadsidePage') renderRoadside();
     if(id === 'to230Page') render230();
+    if(id === 'to350Page') render350();
     if(id === 'pricesPage') applyPriceLock();
     if(id === 'settingsPage') { renderLog(); renderTypes230(); renderTypes350(); }
     
