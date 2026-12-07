@@ -359,6 +359,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#ff8a00 !impor
         <button onclick="showTab('shutdownPage')">⚡ Shutdown</button>
         <button onclick="showTab('weekPage')">📅 This Week</button>
         <button onclick="showTab('roadsidePage')">🚚 Roadside Hauling</button>
+        <button onclick="showTab('to230Page')">🔌 230kV To Do</button>
         <button onclick="showTab('poPage')">📄 PO</button>
         <button onclick="showTab('hwPage')">🔩 Line Hardware</button>
         <div class="nav-label">Management and Reports</div>
@@ -395,6 +396,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#ff8a00 !impor
                 <div>
                     <label>Project Site Name</label>
                     <input type="text" id="new-line-name" placeholder="Hal. Sta. Barbara → Hamtik">
+                </div>
+                <div>
+                    <label>kV</label>
+                    <select id="new-line-kv"><option value="69">69 kV</option><option value="230">230 kV</option><option value="350">350 kV DC</option></select>
                 </div>
                 <input type="hidden" id="new-line-total" value="0">
                 <div>
@@ -504,6 +509,26 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#ff8a00 !impor
             <p id="cloud-info" class="small-note"></p>
             <button type="button" id="cloud-btn" class="primary" style="margin-top:8px" onclick="cloudLogin()">🔐 Mag-login</button>
         </div>
+        <div class="card" style="margin-top:14px">
+            <h3>🗼 Uri ng tower (230 kV)</h3>
+            <p class="small-note">Mga uri ng tower na lalabas sa pagpipilian ng 230 kV. Ilagay ang pangalan at bilang ng tower.</p>
+            <div id="types230-list"></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:10px;align-items:end">
+                <div><label>Uri</label><input type="text" id="types230-name" placeholder="hal. DT"></div>
+                <div><label>Tower</label><input type="number" id="types230-poles" min="1" step="1" placeholder="1"></div>
+                <button type="button" class="primary" onclick="addType230()">➕ Idagdag</button>
+            </div>
+        </div>
+        <div class="card" style="margin-top:14px">
+            <h3>🗼 Uri ng tower (350 kV DC)</h3>
+            <p class="small-note">Mga uri ng tower na lalabas sa pagpipilian ng 350 kV DC.</p>
+            <div id="types350-list"></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:10px;align-items:end">
+                <div><label>Uri</label><input type="text" id="types350-name" placeholder="hal. DT"></div>
+                <div><label>Tower</label><input type="number" id="types350-poles" min="1" step="1" placeholder="1"></div>
+                <button type="button" class="primary" onclick="addType350()">➕ Idagdag</button>
+            </div>
+        </div>
         <div class="card" id="log-card" style="margin-top:14px;display:none">
             <h3>🧾 Talaan ng pagbabago</h3>
             <p class="small-note">Sino ang nagbago ng structure, kailan, at ano ang binago. Ang pinakabago ay nasa itaas.</p>
@@ -522,6 +547,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#ff8a00 !impor
             <h3>To Do prices</h3>
             <p class="small-note" style="margin:8px 0 12px">Ang <strong>Roadside, Excavation, Dragging</strong> ay may sariling presyo, at ang <strong>Anchor Screw / Lag</strong> ay presyo kada piraso. Pareho ito sa lahat ng Structure Type.</p>
             <div class="stages" id="pr-flat"></div>
+        <h3 style="margin-top:14px">🔌 230 kV</h3>
+        <div id="pr-230"></div>
+        <h3 style="margin-top:14px">🔌 350 kV DC</h3>
+        <div id="pr-350"></div>
         </div>
         <div class="card">
             <h3>Price per Structure Type</h3>
@@ -652,6 +681,15 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#ff8a00 !impor
             <h3>Mga biyahe</h3>
             <div id="rs-list"></div>
         </div>
+    </section>
+    <section id="to230Page">
+        <h2>🔌 230kV To Do</h2>
+        <div class="card">
+            <label>Project Site (230 kV)</label>
+            <select id="t230-site" onchange="render230()"></select>
+            <p class="small-note" style="margin-top:8px">Bawat structure ay may L1 at L2. Lagyan ng check ang linyang gagawin. Ang petsa at gumawa ay hiwalay para sa bawat linya.</p>
+        </div>
+        <div id="t230-list" style="margin-top:14px"></div>
     </section>
     <section id="weekPage">
         <h2>📅 This Week</h2>
@@ -1015,6 +1053,10 @@ let editingId = null;
 
 // === POLE COUNT BY TYPE ===
 function getDefaultPoles(type) {
+    const t350 = types350.find(t => t.name === type);
+    if(t350) return t350.poles;
+    const t230 = types230.find(t => t.name === type);
+    if(t230) return t230.poles;
     const map = { B:1, C:1, D:1, E:1, HT:2, HS:2, '3T':3, '3C':3, '3D':3 };
     return map[type] || 1;
 }
@@ -1530,6 +1572,34 @@ function poBilled(worker) {
     return billed;
 }
 function unitSteps(item, worker, lineId) {
+    if(((lines.find(l => l.id === lineId) || {}).kv) === '350') {
+        const out350 = [];
+        const sus = item.susTen || 'Suspension';
+        ['l1', 'l2'].forEach(ln => {
+            const l = (item.l230 || {})[ln] || {};
+            if(!l.sel) return;
+            K350.filter(x => x[0] !== 'extra400').forEach(([key, label]) => {
+                const st = l[key] || {};
+                if(!st.date || !sameName(st.by, worker)) return;
+                let price = parseFloat((prices.k350 || {})[sus + ':' + key]) || 0;
+                if(key === 'toSite' && item.insul === '400kN') price += parseFloat((prices.k350 || {})[sus + ':extra400']) || 0;
+                out350.push({ k: 'l230:' + ln + ':' + key, base: 'l230', l: ln.toUpperCase() + ' · ' + label + (item.insul ? ' (' + item.insul + ')' : ''), price });
+            });
+        });
+        return out350;
+    }
+    if(((lines.find(l => l.id === lineId) || {}).kv) === '230') {
+        const out230 = [];
+        ['l1', 'l2'].forEach(ln => {
+            const l = (item.l230 || {})[ln] || {};
+            if(!l.sel) return;
+            K230.forEach(([key, label]) => {
+                const st = l[key] || {};
+                if(st.date && sameName(st.by, worker)) out230.push({ k: 'l230:' + ln + ':' + key, base: 'l230', l: ln.toUpperCase() + ' · ' + label, price: parseFloat((prices.k230 || {})[(item.susTen || 'Suspension') + ':' + key]) || 0 });
+            });
+        });
+        return out230;
+    }
     const poles = Math.max(1, parseInt(item.poles) || 1);
     const ePrice = parseFloat((prices.types[item.type] || {}).erection) || 0;
     const xPrice = parseFloat(prices.flat.excavation) || 0, out = [];
@@ -1586,7 +1656,7 @@ function poCalc() {
 }
 // ----- Mga hakbang na sisingilin sa PO na ito -----
 let poStepSel = null;
-function stepSelected(base) { return !poStepSel || poStepSel.has(base); }
+function stepSelected(base) { if(String(base).indexOf('l230') === 0) return !poStepSel || poStepSel.has('l230'); return !poStepSel || poStepSel.has(base); }
 function renderPoStepPick() {
     const box = document.getElementById('po-steps-pick');
     if(!box) return;
@@ -1990,10 +2060,10 @@ function exportExcel() {
     const wb = XLSX.utils.book_new();
     const lineName = id => (lines.find(l => l.id === id) || {}).name || '';
 
-    const sRows = [['Site', 'Structure', 'Old No.', 'Type', 'Poles', 'Status', 'Remarks', 'Roadside', 'Excavation', 'Dragging', 'Erection', 'Anchor', 'Retrieve']];
+    const sRows = [['Site', 'kV', 'Structure', 'Old No.', 'Type', 'Poles', 'Status', 'Remarks', 'Roadside', 'Excavation', 'Dragging', 'Erection', 'Anchor', 'Retrieve', '230 kV (L1 / L2)']];
     lines.forEach(l => (data[l.id] || []).forEach(x => sRows.push([
-        l.name, x.no, x.oldNo || '', x.type, parseInt(x.poles, 10) || 0, getStatus(x).text, x.remarks || '',
-        x.roadsideDate || '', x.excavationDate || '', x.draggingDate || '', x.erectionDate || '', x.anchorDate || '', x.retrievalDate || ''
+        l.name, l.kv === '230' ? '230 kV' : '69 kV', x.no, x.oldNo || '', x.type, parseInt(x.poles, 10) || 0, getStatus(x).text, x.remarks || '',
+        x.roadsideDate || '', x.excavationDate || '', x.draggingDate || '', x.erectionDate || '', x.anchorDate || '', x.retrievalDate || '', l230Detail(x)
     ])));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sRows), 'Structures');
 
@@ -2191,7 +2261,7 @@ try {
 } catch(e) { prices = { flat: {}, types: {} }; }
 function applyPriceLock() {
     const locked = !!prices.locked;
-    document.querySelectorAll('#pr-flat input, #pr-types input').forEach(i => { i.disabled = locked; });
+    document.querySelectorAll('#pr-flat input, #pr-types input, #pr-230 input, #pr-350 input').forEach(i => { i.disabled = locked; });
     const b = document.getElementById('pr-lock-btn');
     if(b) b.textContent = locked ? '🔒 Naka-lock ang presyo. Pindutin para i-unlock' : '🔓 I-lock ang presyo';
 }
@@ -2200,7 +2270,43 @@ function togglePriceLock() {
     try { lsSet('proj_prices_v5', JSON.stringify(prices)); } catch(e) {}
     applyPriceLock();
 }
+// ----- Presyo ng 230 kV: hiwalay sa 69 kV, kada tower kada hakbang kada linya -----
+const K230 = [['roadside', 'Hauling insulator (roadside)'], ['toSite', 'Hauling insulator to site'], ['alpha', 'Change Alpha'], ['bravo', 'Change Bravo'], ['charlie', 'Change Charlie']];
+function renderPrices230() {
+    const box = document.getElementById('pr-230');
+    if(!box) return;
+    prices.k230 = prices.k230 || {};
+    box.innerHTML = '<p class="small-note">Presyo kada tower, kada linya (L1 o L2), kada hakbang. Magkaiba ang presyo ng Suspension at Tension.</p>' +
+        ['Suspension', 'Tension'].map(sus => '<h4 style="margin:10px 0 6px">' + sus + '</h4>' + K230.map(([k, label]) =>
+            '<div style="display:grid;grid-template-columns:1fr 130px;gap:8px;align-items:center;margin-bottom:8px"><label>' + label + ' (₱)</label>' +
+            '<input type="number" min="0" step="0.01" value="' + (prices.k230[sus + ':' + k] ?? '') + '" oninput="setPrice230(\'' + sus + ':' + k + '\', this.value)"></div>').join('')).join('');
+    applyPriceLock();
+}
+function setPrice230(key, v) {
+    prices.k230 = prices.k230 || {};
+    prices.k230[key] = parseFloat(v) || 0;
+    lsSet('proj_prices_v5', JSON.stringify(prices));
+}
+// ----- Presyo ng 350 kV DC: Suspension at Tension, hauling insulator, at dagdag para sa 400 kN -----
+const K350 = [['roadside', 'Hauling insulator (roadside)'], ['toSite', 'Hauling insulator to site'], ['extra400', 'Dagdag para sa 400 kN (kada linya)']];
+function renderPrices350() {
+    const box = document.getElementById('pr-350');
+    if(!box) return;
+    prices.k350 = prices.k350 || {};
+    box.innerHTML = '<p class="small-note">Presyo kada tower, kada linya (L1 o L2). Ang dagdag para sa 400 kN ay idinaragdag sa hauling to site ng 400 kN na insulator.</p>' +
+        ['Suspension', 'Tension'].map(sus => '<h4 style="margin:10px 0 6px">' + sus + '</h4>' + K350.map(([k, label]) =>
+            '<div style="display:grid;grid-template-columns:1fr 130px;gap:8px;align-items:center;margin-bottom:8px"><label>' + label + ' (₱)</label>' +
+            '<input type="number" min="0" step="0.01" value="' + (prices.k350[sus + ':' + k] ?? '') + '" oninput="setPrice350(\'' + sus + ':' + k + '\', this.value)"></div>').join('')).join('');
+    applyPriceLock();
+}
+function setPrice350(key, v) {
+    prices.k350 = prices.k350 || {};
+    prices.k350[key] = parseFloat(v) || 0;
+    lsSet('proj_prices_v5', JSON.stringify(prices));
+}
 function renderPrices() {
+    renderPrices230();
+    renderPrices350();
     document.getElementById('pr-flat').innerHTML = FLAT_PRICES.map(([k, label, lab2]) => {
         const v = prices.flat[k];
         const tripBox = '';
@@ -2640,7 +2746,7 @@ function addNewLine() {
     addingLine = true;
     try {
         const id = 'line_' + Date.now();
-        lines.push({ id, name, totalStructures: total, totalShutdowns: parseInt(document.getElementById('new-line-shutdowns').value) || 0 });
+        lines.push({ id, name, kv: document.getElementById('new-line-kv') ? document.getElementById('new-line-kv').value : '69', totalStructures: total, totalShutdowns: parseInt(document.getElementById('new-line-shutdowns').value) || 0 });
         if(!data[id]) data[id] = [];
         if(!shutdowns[id]) shutdowns[id] = [];
         saveLines();
@@ -2730,8 +2836,8 @@ function renderLinesHub() {
         const cleared = items.filter(isCleared).length;
         const pct = targetPolesOf(line.id) ? Math.min(100, Math.round(items.filter(isWorkFinished).reduce((a, i) => a + (parseInt(i.poles) || 0), 0) / targetPolesOf(line.id) * 100)) : 0;
         return '<button type="button" class="hub-item" onclick="openLine(\'' + line.id + '\')">' +
-          '<strong>📍 ' + escapeHtml(line.name) + '</strong>' +
-          '<span>Structures: ' + items.length + ' &nbsp;|&nbsp; Target Poles: ' + targetPolesOf(line.id) + ' &nbsp;|&nbsp; Completed: ' + cleared + '</span>' +
+          '<strong>📍 ' + escapeHtml(line.name) + kvTag(line) + '</strong>' +
+          '<span>Structures: ' + items.length + ' &nbsp;|&nbsp; Target ' + (line.kv === '230' ? 'Towers' : 'Poles') + ': ' + targetPolesOf(line.id) + ' &nbsp;|&nbsp; Completed: ' + cleared + '</span>' +
           '<span class="hub-bar"><i style="width:' + pct + '%"></i></span></button>';
     }).join('');
 }
@@ -2750,7 +2856,7 @@ function renderLinesList() {
         html += `
         <div class="card">
             <h3>${line.name}</h3>
-            <p>Target Poles: ${targetPolesOf(line.id)} | Structures: ${items.length} | Shutdown: ${(shutdowns[line.id] || []).length}${line.totalShutdowns ? ' / ' + line.totalShutdowns : ''}</p>
+            <p>Target ${line.kv === '230' ? 'Towers' : 'Poles'}: ${targetPolesOf(line.id)} | Structures: ${items.length} | Shutdown: ${(shutdowns[line.id] || []).length}${line.totalShutdowns ? ' / ' + line.totalShutdowns : ''}</p>
             <button class="danger" onclick="deleteLine('${line.id}')">🗑️ Delete Project Site</button>
         </div>`;
     });
@@ -2807,7 +2913,7 @@ function buildDynamicSections() {
         container.innerHTML += `
         <section id="${line.id}">
             <button class="secondary" style="margin-bottom:10px" onclick="showTab('linesHub')">← Project Sites</button>
-            <h2>📍 ${line.name}</h2>
+            <h2>📍 ${line.name}${kvTag(line)}</h2>
             <div class="card" id="${line.id}-form-card">
                 <h3 id="${line.id}-form-title">➕ Add Structure</h3>
                 <div class="grid">
@@ -2822,7 +2928,7 @@ function buildDynamicSections() {
                     </div>
                     <div>
                         <label>Structure Type</label>
-                        <select id="${line.id}-struct-type">
+                        <select id="${line.id}-struct-type">${line.kv === '350' ? t350OptionsHtml() : line.kv === '230' ? t230OptionsHtml() : `
                             <option value="">— Select —</option>
                             <option value="B">Type B</option>
                             <option value="C">Type C</option>
@@ -2833,21 +2939,26 @@ function buildDynamicSections() {
                             <option value="3T">Type 3T</option>
                             <option value="3C">Type 3C</option>
                             <option value="3D">Type 3D</option>
-                        </select>
+                        `}</select>
                     </div>
+                    ${(line.kv === '230' || line.kv === '350') ? `<div>
+                        <label>Suspension / Tension</label>
+                        <select id="${line.id}-sus-ten"><option value="">— Select —</option><option value="Suspension">Suspension</option><option value="Tension">Tension</option></select>
                     </div>
+                    ${line.kv === '350' ? `<div>
+                        <label>Insulator</label>
+                        <select id="${line.id}-insul"><option value="">— Select —</option><option value="210kN">210 kN</option><option value="400kN">400 kN</option></select>
+                    </div>` : ''}
+                    <div>
+                        <label>Line</label>
+                        <div style="display:flex;gap:8px;margin-top:4px">
+                            <label style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px;border:1.5px solid #cbd5e1;border-radius:8px;cursor:pointer;font-weight:700;margin:0"><input type="checkbox" id="${line.id}-l1" style="width:auto;margin:0">L1</label>
+                            <label style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px;border:1.5px solid #cbd5e1;border-radius:8px;cursor:pointer;font-weight:700;margin:0"><input type="checkbox" id="${line.id}-l2" style="width:auto;margin:0">L2</label>
+                        </div>
+                    </div>` : ''}
                 </div>
                 <div style="margin-top:15px;">
-                    <div style="margin-top:14px;padding-top:12px;border-top:1px dashed #cbd5e1;">
-                        <label style="font-weight:700;">📦 Maramihan: sunod-sunod na numero</label>
-                        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:6px;">
-                            <input type="number" id="${line.id}-range-from" placeholder="Mula" min="0">
-                            <input type="number" id="${line.id}-range-to" placeholder="Hanggang" min="0">
-                            <select id="${line.id}-range-type"><option value="">— Type —</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option><option value="HT">HT</option><option value="HS">HS</option><option value="3T">3T</option><option value="3C">3C</option><option value="3D">3D</option></select>
-                        </div>
-                        <button class="secondary" style="margin-top:8px;" onclick="bulkAddStructures('${line.id}')">➕ Idagdag ang lahat sa range</button>
-                    </div>
-                    <button class="primary" id="${line.id}-save-btn" onclick="saveStructure('${line.id}')">➕ Save Structure</button>
+                                        <button class="primary" id="${line.id}-save-btn" onclick="saveStructure('${line.id}')">➕ Save Structure</button>
                     <button class="secondary" id="${line.id}-cancel-btn" onclick="cancelEdit('${line.id}')" style="display:none;">❌ Cancel</button>
                 </div>
             </div>
@@ -2873,6 +2984,9 @@ function clearForm(lineId) {
     document.getElementById(lineId + '-struct-no').value = '';
     document.getElementById(lineId + '-old-no').value = '';
     document.getElementById(lineId + '-struct-type').value = '';
+    if(document.getElementById(lineId + '-sus-ten')) document.getElementById(lineId + '-sus-ten').value = '';
+    if(document.getElementById(lineId + '-insul')) document.getElementById(lineId + '-insul').value = '';
+    if(document.getElementById(lineId + '-l1')) { document.getElementById(lineId + '-l1').checked = false; document.getElementById(lineId + '-l2').checked = false; }
     editingId = null;
     document.getElementById(lineId + '-form-title').textContent = '➕ Magdagdag ng Structure';
     document.getElementById(lineId + '-save-btn').textContent = '➕ Save Structure';
@@ -2894,6 +3008,9 @@ async function editStructure(lineId, id) {
     document.getElementById(prefix + 'struct-no').value = item.no;
     document.getElementById(prefix + 'old-no').value = item.oldNo || '';
     document.getElementById(prefix + 'struct-type').value = item.type;
+    if(document.getElementById(prefix + 'sus-ten')) document.getElementById(prefix + 'sus-ten').value = item.susTen || '';
+    if(document.getElementById(prefix + 'insul')) document.getElementById(prefix + 'insul').value = item.insul || '';
+    if(document.getElementById(prefix + 'l1')) { document.getElementById(prefix + 'l1').checked = !!((item.l230 || {}).l1 || {}).sel; document.getElementById(prefix + 'l2').checked = !!((item.l230 || {}).l2 || {}).sel; }
     document.getElementById(prefix + 'form-title').textContent = '✏️ Nag-e-edit: ' + (item.oldNo ? item.oldNo + ' → ' : '') + item.no;
     document.getElementById(prefix + 'save-btn').textContent = '✅ I-update ang Structure';
     document.getElementById(prefix + 'cancel-btn').style.display = 'inline-block';
@@ -2907,6 +3024,13 @@ async function saveStructure(lineId) {
     const no = document.getElementById(prefix + 'struct-no').value.trim();
     const oldNo = document.getElementById(prefix + 'old-no').value.trim();
     const type = document.getElementById(prefix + 'struct-type').value;
+    const susEl = document.getElementById(prefix + 'sus-ten');
+    const susTen = susEl ? susEl.value : '';
+    const insEl = document.getElementById(prefix + 'insul');
+    const insul = insEl ? insEl.value : '';
+    const siteKv = (lines.find(l => l.id === lineId) || {}).kv || '69';
+    const l1El = document.getElementById(prefix + 'l1'), l2El = document.getElementById(prefix + 'l2');
+    const l230 = l1El ? { l1: { sel: l1El.checked }, l2: { sel: l2El ? l2El.checked : false } } : null;
     if(!no || !type) { alertMsg('Ilagay ang Bagong Structure No. at Uri!'); return; }
     if(!data[lineId]) data[lineId] = [];
     const arr = data[lineId];
@@ -2918,13 +3042,14 @@ async function saveStructure(lineId) {
         if(oldNo && oldNo !== no) {
             if(!await askOk('⚠️ BINAGO ANG STRUCTURE NUMBER:\nDati: ' + oldNo + '\nNgayon: ' + no + '\n\nLalabas ito na may markang "🔁 CHANGED".\nI-click ang OK para magpatuloy.')) return;
         } else if(!await askOk('⚠️ SIGURADO KA BA? I-a-update ang impormasyon ng structure na ito.\nI-click ang OK para magpatuloy.')) return;
-        Object.assign(existing, { no, oldNo, type });
+        Object.assign(existing, { no, oldNo, type, susTen, insul, kvSite: siteKv });
+        if(l230) existing.l230 = Object.assign({}, existing.l230 || {}, { l1: Object.assign({}, (existing.l230 || {}).l1 || {}, l230.l1), l2: Object.assign({}, (existing.l230 || {}).l2 || {}, l230.l2) });
         notify('Nai-update na ang structure.');
     } else {
         if(oldNo) {
             if(!await askOk('⚠️ LUMANG NUMERO NA ILALAGAY:\nDati: ' + oldNo + '\nBago: ' + no + '\n\nLalabas ito na may markang "🔁 CHANGED".\nI-click ang OK para magpatuloy.')) return;
         }
-        arr.push({ id: Date.now(), no, oldNo, type, poles: getDefaultPoles(type) || 1, remarks: '' });
+        arr.push({ id: Date.now(), no, oldNo, type, susTen, insul, kvSite: siteKv, ...(l230 ? { l230 } : {}), poles: getDefaultPoles(type) || 1, remarks: '' });
         notify('Naidagdag na ang structure. Pumunta sa 📝 To Do para sa mga petsa.');
     }
     saveAllData();
@@ -2933,34 +3058,6 @@ async function saveStructure(lineId) {
     updateDashboard();
 }
 
-// Maramihang structure: halimbawa 180 hanggang 195, type 3T. Ang nagkakapareho ay hindi isasama.
-function bulkAddStructures(lineId) {
-    const from = parseInt(document.getElementById(lineId + '-range-from').value, 10);
-    const to = parseInt(document.getElementById(lineId + '-range-to').value, 10);
-    const type = document.getElementById(lineId + '-range-type').value;
-    if(isNaN(from) || isNaN(to)) { alertMsg('Ilagay ang mula at hanggang na numero.'); return; }
-    if(to < from) { alertMsg('Ang "hanggang" ay dapat mas malaki sa "mula".'); return; }
-    if(to - from > 199) { alertMsg('Hanggang 200 na structure lang sa isang pagkakataon.'); return; }
-    if(!type) { alertMsg('Pumili ng Structure Type.'); return; }
-    if(!data[lineId]) data[lineId] = [];
-    const arr = data[lineId];
-    const existing = new Set(arr.map(x => String(x.no).trim().toLowerCase()));
-    let added = 0;
-    const skipped = [];
-    for(let n = from; n <= to; n++) {
-        const no = String(n);
-        if(existing.has(no.toLowerCase())) { skipped.push(no); continue; }
-        arr.push({ id: Date.now() + n, no, oldNo: '', type, poles: getDefaultPoles(type) || 1, remarks: '' });
-        existing.add(no.toLowerCase());
-        added++;
-    }
-    if(added) saveAllData();
-    document.getElementById(lineId + '-range-from').value = '';
-    document.getElementById(lineId + '-range-to').value = '';
-    renderAllLineLists();
-    updateDashboard();
-    alertMsg('✅ Naidagdag ang ' + added + ' structure.' + (skipped.length ? ' Hindi isinama (may kapareho na): ' + skipped.join(', ') : ''));
-}
 
 // === MGA HAKBANG PAGE ===
 const STEP_KEYS = ['roadside','excavation','dragging','erection','anchor','transferAlpha','transferBravo','transferCharlie','retrieval'];
@@ -3006,13 +3103,84 @@ document.addEventListener('change', function(e) {
     if(c.classList && c.classList.contains('st-chk')) { if(c.checked) stSel.add(c.value); else stSel.delete(c.value); stPickText(); loadSteps(); }
 });
 // ----- Roadside Hauling: bawat biyahe ay may petsa, gumawa, at dami ng poste; sinisingil ayon sa bilang ng biyahe -----
+// ----- 230kV To Do: L1 at L2 ay magkahiwalay ang petsa, gumawa, at status -----
+const L230_STEPS = [['roadside', 'Hauling insulator (roadside)'], ['toSite', 'Hauling insulator to site'], ['alpha', 'Change Alpha'], ['bravo', 'Change Bravo'], ['charlie', 'Change Charlie']];
+function line230s() { return lines.filter(l => l.kv === '230' || l.kv === '350'); }
+function l230Get(st, ln) { return (st.l230 && st.l230[ln]) || {}; }
+function l230Status(st, ln) {
+    const l = (st.l230 || {})[ln] || {};
+    if(!l.sel) return '—';
+    const d = k => !!(l[k] && l[k].date);
+    if(st.kvSite === '350') {
+        if(d('roadside') && d('toSite')) return 'COMPLETED';
+        if(d('roadside')) return 'ROADSIDE';
+        if(d('toSite')) return 'IN PROGRESS';
+        return 'NOT STARTED';
+    }
+    if(d('roadside') && d('toSite') && d('alpha') && d('bravo') && d('charlie')) return 'COMPLETED';
+    if(d('alpha') && d('bravo') && d('charlie')) return 'TRANSFERRED';
+    if(d('roadside')) return 'ROADSIDE';
+    if(L230_STEPS.some(x => d(x[0]))) return 'IN PROGRESS';
+    return 'NOT STARTED';
+}
+function l230Set(stId, ln, key, field, val) {
+    const lid = document.getElementById('t230-site').value;
+    const st = (data[lid] || []).find(x => String(x.id) === String(stId));
+    if(!st) return;
+    st.l230 = st.l230 || {};
+    st.l230[ln] = st.l230[ln] || {};
+    if(key === 'sel') { st.l230[ln].sel = !!val; }
+    else {
+        const targets = st.kvSite === '350' ? ['l1', 'l2'].filter(x => (st.l230[x] || {}).sel) : [ln];
+        targets.forEach(x => { st.l230[x] = st.l230[x] || {}; st.l230[x][key] = st.l230[x][key] || {}; st.l230[x][key][field] = val; });
+    }
+    saveAllData();
+    render230();
+}
+function render230() {
+    const sel = document.getElementById('t230-site');
+    const box = document.getElementById('t230-list');
+    if(!sel || !box) return;
+    const sites = line230s();
+    const keep = sel.value;
+    sel.innerHTML = sites.map(l => '<option value="' + l.id + '">' + escapeHtml(l.name) + '</option>').join('');
+    if(keep && sites.some(l => l.id === keep)) sel.value = keep;
+    if(!sites.length) { box.innerHTML = '<p class="small-note">Wala pang 230kV na site. Gumawa muna sa ➕ Add Project Site, at piliin ang 230 kV.</p>'; return; }
+    const lid = sel.value;
+    const list = sortedStructures(data[lid] || []);
+    const names = workers.map(w => typeof w === 'string' ? w : (w.name || ''));
+    const workerOpts = cur => '<option value="">— Select Subcon —</option>' + names.map(n => '<option value="' + escapeHtml(n) + '"' + (n === cur ? ' selected' : '') + '>' + escapeHtml(n) + '</option>').join('');
+    if(!list.length) { box.innerHTML = '<p class="small-note">Wala pang structure sa site na ito.</p>'; return; }
+    box.innerHTML = list.map(st => {
+        const s1 = l230Status(st, 'l1'), s2 = l230Status(st, 'l2');
+        const sel = (st.l230 || {});
+        const head = '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><strong>' + escapeHtml(st.no) + ' · ' + escapeHtml(st.type || '') + ' · ' + escapeHtml(st.susTen || 'Walang Suspension/Tension') + '</strong>' +
+            '<span class="small-note">L1: ' + s1 + ' · L2: ' + s2 + '</span></div>' +
+            '<div style="display:flex;gap:14px;margin:6px 0">' +
+            ['l1', 'l2'].map(ln => '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" ' + ((sel[ln] || {}).sel ? 'checked ' : '') +
+                'onchange="l230Set(\'' + st.id + '\', \'' + ln + '\', \'sel\', \'\', this.checked)"> ' + ln.toUpperCase() + '</label>').join('') + '</div>';
+        const both = !!((sel.l1 || {}).sel && (sel.l2 || {}).sel);
+        const rows = ['l1', 'l2'].filter(ln => (sel[ln] || {}).sel && (st.kvSite !== '350' || ln === ((sel.l1 || {}).sel ? 'l1' : 'l2'))).map(ln => {
+            const lbl = (st.kvSite === '350' && both) ? 'L1 + L2' : ln.toUpperCase();
+            return '<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #cbd5e1"><strong>' + lbl + '</strong>' +
+                L230_STEPS.filter(([key]) => st.kvSite !== '350' || key === 'roadside' || key === 'toSite').map(([key, label]) => {
+                    const v = (sel[ln] || {})[key] || {};
+                    return '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:6px;align-items:center">' +
+                        '<small>' + label + '</small>' +
+                        '<input type="date" value="' + escapeHtml(v.date || '') + '" onchange="l230Set(\'' + st.id + '\', \'' + ln + '\', \'' + key + '\', \'date\', this.value)">' +
+                        '<select onchange="l230Set(\'' + st.id + '\', \'' + ln + '\', \'' + key + '\', \'by\', this.value)">' + workerOpts(v.by || '') + '</select></div>';
+                }).join('') + '</div>';
+        }).join('');
+        return '<div class="card" style="margin-bottom:10px">' + head + rows + '</div>';
+    }).join('');
+}
 function renderRoadside() {
     const sel = document.getElementById('rs-site');
     if(!sel) return;
     setTimeout(renderRsStructs, 0);
     if(!sel.options.length || sel.dataset.ready !== '1') {
         const keep = sel.value;
-        sel.innerHTML = lines.map(l => '<option value="' + l.id + '">' + escapeHtml(l.name) + '</option>').join('');
+        sel.innerHTML = lines.filter(l => l.kv !== '230' && l.kv !== '350').map(l => '<option value="' + l.id + '">' + escapeHtml(l.name) + '</option>').join('');
         if(keep && lines.some(l => l.id === keep)) sel.value = keep;
         sel.dataset.ready = '1';
     }
@@ -3495,6 +3663,99 @@ function sortedStructures(arr) {
         String(a.no).localeCompare(String(b.no), undefined, { numeric: true, sensitivity: 'base' }) ||
         String(a.type).localeCompare(String(b.type)));
 }
+// ----- Mga uri ng tower sa 230 kV, may bilang ng poste bawat isa -----
+let types350 = [];
+try { const t = JSON.parse(localStorage.getItem('proj_types350') || 'null'); if(Array.isArray(t)) types350 = t; } catch(e) {}
+function t350OptionsHtml() {
+    return '<option value="">— Select —</option>' + types350.map(t => '<option value="' + escapeHtml(t.name) + '">' + escapeHtml(t.name) + '</option>').join('');
+}
+function renderTypes350() {
+    const box = document.getElementById('types350-list');
+    if(!box) return;
+    box.innerHTML = types350.map(t => '<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #e2e8f0"><span><strong>' + escapeHtml(t.name) + '</strong> · ' + t.poles + ' tower</span>' +
+        '<button type="button" class="danger btn-sm" onclick="deleteType350(\'' + escapeHtml(t.name) + '\')">🗑️</button></div>').join('') || '<p class="small-note">Wala pang uri.</p>';
+}
+function addType350() {
+    const name = (document.getElementById('types350-name').value || '').trim().toUpperCase();
+    const poles = parseInt(document.getElementById('types350-poles').value, 10) || 1;
+    if(!name) { alertMsg('Ilagay ang pangalan ng uri.'); return; }
+    if(types350.some(t => t.name === name)) { alertMsg('May uri nang ' + name + '.'); return; }
+    types350.push({ name, poles });
+    lsSet('proj_types350', JSON.stringify(types350));
+    document.getElementById('types350-name').value = '';
+    document.getElementById('types350-poles').value = '';
+    renderTypes350();
+}
+async function deleteType350(name) {
+    if(!(await askOk('Burahin ang uring ' + name + ' sa listahan?'))) return;
+    types350 = types350.filter(t => t.name !== name);
+    lsSet('proj_types350', JSON.stringify(types350));
+    renderTypes350();
+}
+let types230 = [{ name: 'DS', poles: 1 }, { name: 'DQ', poles: 1 }, { name: 'DR', poles: 1 }];
+try { const t = JSON.parse(localStorage.getItem('proj_types230') || 'null'); if(Array.isArray(t) && t.length) types230 = t; } catch(e) {}
+function t230OptionsHtml() {
+    return '<option value="">— Select —</option>' + types230.map(t => '<option value="' + escapeHtml(t.name) + '">' + escapeHtml(t.name) + '</option>').join('');
+}
+function renderTypes230() {
+    const box = document.getElementById('types230-list');
+    if(!box) return;
+    box.innerHTML = types230.map(t => '<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #e2e8f0"><span><strong>' + escapeHtml(t.name) + '</strong> · ' + t.poles + ' tower</span>' +
+        '<button type="button" class="danger btn-sm" onclick="deleteType230(\'' + escapeHtml(t.name) + '\')">🗑️</button></div>').join('') || '<p class="small-note">Wala pang uri.</p>';
+}
+function addType230() {
+    const name = (document.getElementById('types230-name').value || '').trim().toUpperCase();
+    const poles = parseInt(document.getElementById('types230-poles').value, 10) || 1;
+    if(!name) { alertMsg('Ilagay ang pangalan ng uri.'); return; }
+    if(types230.some(t => t.name === name)) { alertMsg('May uri nang ' + name + '.'); return; }
+    types230.push({ name, poles });
+    lsSet('proj_types230', JSON.stringify(types230));
+    document.getElementById('types230-name').value = '';
+    document.getElementById('types230-poles').value = '';
+    renderTypes230();
+}
+async function deleteType230(name) {
+    if(!(await askOk('Burahin ang uring ' + name + ' sa listahan? Hindi nito babaguhin ang mga structure na may ganitong uri na.'))) return;
+    types230 = types230.filter(t => t.name !== name);
+    lsSet('proj_types230', JSON.stringify(types230));
+    renderTypes230();
+}
+// Pangalan ng bilang ng unit ayon sa kV ng site: Tower (230 kV) o Poste (69 kV)
+function unitWord(line) { return line && line.kv === '230' ? 'Tower' : 'Poste'; }
+// Detalye ng 230 kV kada linya: status at petsa ng bawat hakbang (blangko kung wala)
+function l230Detail(item) {
+    if(!item.l230) return '';
+    const d = v => (v && v.date) ? fmtDate(v.date) : '-';
+    return ['l1', 'l2'].filter(ln => (item.l230[ln] || {}).sel).map(ln => {
+        const l = item.l230[ln];
+        return ln.toUpperCase() + ' [' + l230Status(item, ln) + '] R ' + d(l.roadside) + ' · TS ' + d(l.toSite) +
+            ' · A ' + d(l.alpha) + ' · B ' + d(l.bravo) + ' · C ' + d(l.charlie);
+    }).join('\n');
+}
+// Badge na nagsasabi kung 69 kV o 230 kV ang project site
+function kvTag(l) {
+    if(l && l.kv === '350') return ' <span style="display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;vertical-align:middle;color:#fff;background:#0f766e">350 kV DC</span>';
+    const is230 = !!l && l.kv === '230';
+    return ' <span style="display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;vertical-align:middle;color:#fff;background:' + (is230 ? '#7c3aed' : '#ff8a00') + '">' + (is230 ? '230 kV' : '69 kV') + '</span>';
+}
+// Listahan ng structure sa 230 kV: isang hilera kada structure, may kolum na L1 at L2
+function render230List(lineId) {
+    const list = sortedStructures(data[lineId] || []);
+    if(!list.length) return '<p style="color:#888; text-align:center; padding:20px">No structure yet.</p>';
+    const lineCell = (st, ln) => {
+        const l = (st.l230 || {})[ln] || {};
+        if(!l.sel) return '<td style="color:#94a3b8">—</td>';
+        const d = (k, label) => '<div style="font-size:12px">' + label + ': ' + ((l[k] && l[k].date) ? fmtDate(l[k].date) : '-') +
+            ((l[k] && l[k].by) ? ' <small>(' + escapeHtml(l[k].by) + ')</small>' : '') + '</div>';
+        return '<td style="white-space:normal;vertical-align:top"><span class="status" style="white-space:nowrap">' + l230Status(st, ln) + '</span>' +
+            d('roadside', 'Roadside') + d('toSite', 'To site') + d('alpha', 'Alpha') + d('bravo', 'Bravo') + d('charlie', 'Charlie') + '</td>';
+    };
+    return '<div class="table-wrapper"><table style="min-width:900px;font-size:12px;table-layout:auto"><thead><tr><th style="white-space:nowrap">Struct No.</th><th style="white-space:nowrap">Type</th><th style="white-space:nowrap">Suspension / Tension</th><th style="min-width:190px">L1</th><th style="min-width:190px">L2</th><th style="min-width:170px">Actions</th></tr></thead><tbody>' +
+        list.map(st => '<tr><td><strong>' + escapeHtml(st.no) + '</strong></td><td>' + escapeHtml(st.type || '') + '</td><td>' + escapeHtml(st.susTen || '-') + '</td>' +
+            lineCell(st, 'l1') + lineCell(st, 'l2') +
+            '<td style="white-space:normal"><div style="display:flex;flex-wrap:wrap;gap:4px"><button class="edit-btn" style="padding:4px 8px" onclick="openSteps(\'' + lineId + '\', ' + st.id + ')">🔌 To Do</button> <button class="edit-btn" style="padding:4px 8px" onclick="editStructure(\'' + lineId + '\', ' + st.id + ')">✏️ Edit</button> <button class="btn-sm" onclick="deleteStructure(\'' + lineId + '\', ' + st.id + ')">🗑️</button></div></td></tr>').join('') +
+        '</tbody></table></div>';
+}
 function renderLineList(lineId) {
     updateWorkersList();
     const arr = data[lineId] || [];
@@ -3506,8 +3767,9 @@ function renderLineList(lineId) {
         container.innerHTML = '<p style="color:#888; text-align:center; padding:20px">No structure yet.</p>';
         return;
     }
+    if(['230', '350'].includes((lines.find(l => l.id === lineId) || {}).kv)) { container.innerHTML = render230List(lineId); return; }
     
-    let html = '<table class="tight"><thead><tr><th>Status</th><th>Struct No.</th><th>Type</th><th>Poles</th><th>Roadside</th><th>Excavation</th><th>Dragging</th><th>Erection</th><th>Anchor Screw / Lag</th><th>Phase (A / B / C)</th><th>Retrieval</th><th>Subcon</th><th>Remarks</th><th>Actions</th></tr></thead><tbody>';
+    let html = '<table class="tight"><thead><tr><th>Status</th><th>Struct No.</th><th>Type</th><th>' + (((lines.find(l => l.id === lineId) || {}).kv === '230') ? 'Towers' : 'Poles') + '</th><th>Roadside</th><th>Excavation</th><th>Dragging</th><th>Erection</th><th>Anchor Screw / Lag</th><th>Phase (A / B / C)</th><th>Retrieval</th><th>Subcon</th><th>Remarks</th><th>Actions</th></tr></thead><tbody>';
     
     arr.forEach(markStructureStatus);
     sortedStructures(arr).forEach(item => {
@@ -3664,6 +3926,28 @@ function renumberRows(line) {
     const rib = fresh ? ' <span class="ribbon" role="button" style="cursor:pointer" onclick="newOpenFromDash(\'' + line.id + '\', \'renumber\')">' + fresh + ' NEW</span>' : '';
     return '<div class="kv"><span>Changed structure number</span><span class="kv-val"><b>' + n + '</b>' + rib + '</span></div>';
 }
+// Mga hilera ng Dashboard para sa 230 kV: bilang ng linya (L1 at L2) kada status; walang Ready to erect at Erected
+function kvRow(label, n, cls, rib) {
+    return '<div class="kv' + (cls ? ' ' + cls : '') + '"><span>' + label + '</span>' + (rib ? '<span class="kv-val"><b>' + n + '</b>' + rib + '</span>' : '<b>' + n + '</b>') + '</div>';
+}
+// NEW flag sa 230 kV: bagong nadagdag sa bilang ng status ng linya
+function rib230(lineId, key, n) {
+    const fresh = dashTrack(lineId, key, n);
+    return fresh ? ' <span class="ribbon" role="button" style="cursor:pointer" onclick="newOpenFromDash(\'' + lineId + '\', \'' + key + '\')">' + fresh + ' NEW</span>' : '';
+}
+function rows230Html(items, lineId) {
+    const c = { not: 0, road: 0, prog: 0, trans: 0, done: 0 };
+    items.forEach(st => ['l1', 'l2'].forEach(ln => {
+        const x = l230Status(st, ln);
+        if(x === 'NOT STARTED') c.not++;
+        else if(x === 'ROADSIDE') c.road++;
+        else if(x === 'IN PROGRESS') c.prog++;
+        else if(x === 'TRANSFERRED') c.trans++;
+        else if(x === 'COMPLETED') c.done++;
+    }));
+    return kvRow('Not started (lines)', c.not) + kvRow('Roadside (lines)', c.road, '', rib230(lineId, 'l230-road', c.road)) + kvRow('In progress (lines)', c.prog, '', rib230(lineId, 'l230-prog', c.prog)) +
+        kvRow('Transferred (lines)', c.trans, 'purple', rib230(lineId, 'l230-trans', c.trans)) + kvRow('Completed (lines)', c.done, '', rib230(lineId, 'l230-done', c.done));
+}
 function updateDashboard() {
     try { updateDashboardCore(); }
     catch(e) {
@@ -3700,18 +3984,20 @@ function updateDashboardCore() {
 
         html += `
         <div class="card site-card">
-            <h3>📍 ${escapeHtml(line.name)}</h3>
-            <div class="pbar" title="${pct}% of Target Poles"><i style="width:${pct}%"></i></div>
-            <div class="pbar-note">${pct}% of Target Poles</div>
+            <h3>📍 ${escapeHtml(line.name)}${kvTag(line)}</h3>
+            <div class="pbar" title="${pct}% of Target ${line.kv === '230' ? 'Towers' : 'Poles'}"><i style="width:${pct}%"></i></div>
+            <div class="pbar-note">${pct}% of Target ${line.kv === '230' ? 'Towers' : 'Poles'}</div>
             ${sdPlanned ? kv('Remaining shutdowns', Math.max(0, sdPlanned - sdDone)) : ''}
             ${renumberRows(line)}
-                                    ${kv('Not started', notStarted)}
-            ${kv('Roadside (poles)', roadPoles, '', ribbon(dashTrack(line.id, 'roadside', roadPoles), line.id, 'roadside'))}
+                                    ${(line.kv === '230' || line.kv === '350') ? rows230Html(items, line.id) : `
+            ${kv('Not started', notStarted)}
+            ${kv(line.kv === '230' ? 'Roadside (towers)' : 'Roadside (poles)', roadPoles, '', ribbon(dashTrack(line.id, 'roadside', roadPoles), line.id, 'roadside'))}
             ${kv('In progress', inProg, '', ribbon(dashTrack(line.id, 'inprogress', inProg), line.id, 'inprogress'))}
             ${kv('Ready to erect', prepared, '', ribbon(dashTrack(line.id, 'prepared', prepared), line.id, 'prepared'))}
             ${kv('Erected', erected, '', ribbon(newErected, line.id, 'erected'))}
             ${kv('Transferred', transferred, 'purple', ribbon(dashTrack(line.id, 'transferred', transferred), line.id, 'transferred'))}
             ${kv('Completed', cleared, '', ribbon(newCleared, line.id, 'cleared'))}
+            `}
         </div>`;
     });
     html += '</div>';
@@ -3736,13 +4022,13 @@ function renderReport() {
     let html = '';
     lines.forEach(line => {
         const items = sortedStructures(data[line.id] || []);
-        html += '<h3>📍 ' + escapeHtml(line.name) + '</h3>';
-        html += '<div class="table-wrapper"><table style="min-width:900px"><thead><tr><th>Status</th><th>Old No.</th><th>New No.</th><th>Type</th><th>Poles</th><th>Roadside</th><th>Excavation</th><th>Dragging</th><th>Erection</th><th>Anchor/Lag</th><th>Transfer</th><th>Retrieval</th><th>Remarks</th></tr></thead><tbody>';
+        html += '<h3>📍 ' + escapeHtml(line.name) + kvTag(line) + '</h3>';
+        html += '<div class="table-wrapper"><table style="min-width:900px"><thead><tr><th>Status</th><th>Old No.</th><th>New No.</th><th>Type</th><th>Poles</th><th>Roadside</th><th>Excavation</th><th>Dragging</th><th>Erection</th><th>Anchor/Lag</th><th>Transfer</th><th>Retrieval</th><th>Remarks</th><th>230 kV (L1 / L2)</th></tr></thead><tbody>';
         items.forEach(item => {
             const stt = getStatus(item);
             html += '<tr><td><span class="status ' + stt.class + '">' + stt.text + '</span></td><td>' + escapeHtml(item.oldNo || '-') + '</td><td><strong>' + escapeHtml(item.no) + '</strong></td><td>' + escapeHtml(item.type) + '</td><td>' + (item.poles || '-') + '</td>' +
               '<td>' + (roadInfo(item).done ? fmtDate(roadInfo(item).date) : (roadInfo(item).text === '○' ? '-' : roadInfo(item).text)) + '</td><td>' + fmtDate(item.excavationDate) + '</td><td>' + fmtDate(item.draggingDate) + '</td><td>' + fmtDate(item.erectionDate) + '</td><td>' + fmtDate(item.anchorDate) + (item.anchorQty ? ' (×' + item.anchorQty + ')' : '') + '</td>' +
-              '<td>' + fmtTransfer(item) + '</td><td>' + (item.retrievalComplete ? '✅ COMPLETED' : '⏳ NOT YET') + '</td><td>' + escapeHtml(item.remarks || '-') + '</td></tr>';
+              '<td>' + fmtTransfer(item) + '</td><td>' + (item.retrievalComplete ? '✅ COMPLETED' : '⏳ NOT YET') + '</td><td>' + escapeHtml(item.remarks || '-') + '</td><td>' + escapeHtml(l230Detail(item)) + '</td></tr>';
         });
         html += '</tbody></table></div><br>';
     });
@@ -3770,7 +4056,7 @@ function showTab(id) {
         if(hubBtn) hubBtn.classList.add('active');
     }
     const pt = document.getElementById('page-title'), ln = lines.find(l => l.id === id);
-    if(pt) pt.textContent = ln ? '📍 ' + ln.name : (button ? button.textContent.trim() : '');
+    if(pt) pt.textContent = ln ? '📍 ' + ln.name + (ln.kv === '230' ? ' (230 kV)' : ' (69 kV)') : (button ? button.textContent.trim() : '');
     window.scrollTo(0, 0);
     if(id === 'linesHub') renderLinesHub();
     if(id === 'shutdownPage') renderShutdownSummary();
@@ -3781,8 +4067,9 @@ function showTab(id) {
     if(id === 'hwPage') { hwRender(); renderHwHistory(); }
     if(id === 'weekPage') renderWeek();
     if(id === 'roadsidePage') renderRoadside();
+    if(id === 'to230Page') render230();
     if(id === 'pricesPage') applyPriceLock();
-    if(id === 'settingsPage') renderLog();
+    if(id === 'settingsPage') { renderLog(); renderTypes230(); renderTypes350(); }
     
     
     if(id === 'report') renderReport();
