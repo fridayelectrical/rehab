@@ -257,6 +257,12 @@ tr.flash td {animation:flashrow 2.8s ease-out}
 .status.erected {background:#ffe8cc;color:#8a4b00;}
 .kv-val {display:flex;align-items:center;gap:6px}
 .ribbon {writing-mode:horizontal-tb;white-space:nowrap;display:inline-block;background:#e53935;color:#fff;font-size:10.5px;font-weight:800;letter-spacing:.4px;padding:2px 8px;border-radius:999px;margin-left:8px;vertical-align:middle;line-height:1.4}
+.sl-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;margin-bottom:6px}
+.sl-filter{height:38px;padding:0 10px;font-size:14px;border:1.5px solid #cbd5e1;border-radius:8px;background:#fff;min-width:0}
+.sl-btn{height:38px;padding:0 14px;font-size:14px;white-space:nowrap;margin:0;display:inline-flex;align-items:center;justify-content:center}
+.sl-note{margin:4px 0 8px}
+.sl-actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.sl-actions .sl-btn{flex:0 0 auto;min-width:150px}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -350,11 +356,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#ff8a00 !impor
         <button class="active" onclick="showTab('dashboard')">📊 Dashboard</button>
         <button onclick="showTab('linesHub')">📍 Project Sites</button>
         <button onclick="showTab('stepsPage')" style="border-left:6px solid #ff8a00">📝 To Do 69 kV</button>
-        <button onclick="showTab('shutdownPage')">⚡ Shutdown</button>
-        <button onclick="showTab('weekPage')">📅 This Week</button>
-        <button onclick="showTab('roadsidePage')">🚚 Roadside Hauling</button>
         <button onclick="showTab('to230Page')" style="border-left:6px solid #7c3aed">🔌 To Do 230 kV</button>
         <button onclick="showTab('to350Page')" style="border-left:6px solid #0f766e">⚡ To Do 350 kV DC</button>
+        <button onclick="showTab('shutdownPage')">⚡ Shutdown</button>
+        <button onclick="showTab('roadsidePage')">🚚 Roadside Hauling</button>
         <button onclick="showTab('poPage')">📄 PO</button>
         <button onclick="showTab('hwPage')">🔩 Line Hardware</button>
         <div class="nav-label">Management and Reports</div>
@@ -378,8 +383,6 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#ff8a00 !impor
         </div>
         <h3 class="sec-title">⏰ PO Reminders</h3>
         <div id="dash-po-remind" class="card"></div>
-        <h3 class="sec-title">📅 This Week (7 days)</h3>
-        <div class="tiles" id="dash-week"></div>
     </section>
 
     <!-- LINE MANAGEMENT -->
@@ -694,27 +697,6 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#ff8a00 !impor
             <p class="small-note" style="margin-top:8px">Bawat structure ay may L1 at L2. Lagyan ng check ang linyang gagawin. Ang petsa at gumawa ay hiwalay para sa bawat linya.</p>
         </div>
         <div id="t350-list" style="margin-top:14px"></div>
-    </section>
-    <section id="weekPage">
-        <h2>📅 This Week</h2>
-        <div class="card">
-            <h3>⚡ Paalala sa Shutdown (14 araw)</h3>
-            <div id="wk-shutdown"></div>
-        </div>
-        <div class="card" style="margin-top:14px">
-            <h3>📝 Structure na malapit nang i-retrieve</h3>
-            <div id="wk-structs"></div>
-        </div>
-        <div class="card" style="margin-top:14px">
-            <h3>⏳ Natagalan (higit 14 araw)</h3>
-            <p class="small-note">Structure na nasa Ready to erect o Erected nang higit 14 araw mula sa huling petsa.</p>
-            <div id="wk-stuck"></div>
-        </div>
-        <div class="card" style="margin-top:14px">
-            <h3>⏰ PO na hindi pa napirmahan</h3>
-            <div id="wk-po"></div>
-        </div>
-        <button class="secondary" onclick="exportExcel()" style="margin-top:16px">📥 I-export sa Excel</button>
     </section>
 
     <section id="report">
@@ -2008,52 +1990,6 @@ async function signConfirm() {
 })();
 
 // ----- Ngayong Linggo: paalala sa shutdown, structure, biyahe, at PO -----
-function renderWeek() {
-    const today = todayISO(), dayMs = 86400000;
-    const daysTo = d => Math.round((new Date(d) - new Date(today)) / dayMs);
-    const sd = [];
-    lines.forEach(l => (shutdowns[l.id] || []).forEach(x => {
-        const n = daysTo(x.date);
-        if(n >= 0 && n <= 14) sd.push({ site: l.name, date: x.date, n, note: x.note || '' });
-    }));
-    sd.sort((a, b) => a.n - b.n);
-    document.getElementById('wk-shutdown').innerHTML = sd.length
-        ? sd.map(x => '<div class="kv"><span>' + escapeHtml(x.site) + ' · ' + fmtDate(x.date) + (x.note ? ' · ' + escapeHtml(x.note) : '') + '</span><b>' + (x.n === 0 ? 'Ngayon' : x.n + ' araw') + '</b></div>').join('')
-        : '<p class="small-note">Walang shutdown sa susunod na 14 araw.</p>';
-
-    let html = '';
-    lines.forEach(l => {
-        const rows = (data[l.id] || []).filter(x => /READY TO ERECT|ERECTED|TRANSFERRED/.test(getStatus(x).text));
-        if(!rows.length) return;
-        html += '<h4>📍 ' + escapeHtml(l.name) + '</h4>' + rows.map(x => '<div class="kv"><span>' + escapeHtml(x.no) + ' · ' + escapeHtml(x.type) + '</span><b>' + getStatus(x).text + '</b></div>').join('');
-    });
-    document.getElementById('wk-structs').innerHTML = html || '<p class="small-note">Walang structure na malapit nang i-retrieve.</p>';
-
-
-    const stuck = [];
-    lines.forEach(l => (data[l.id] || []).forEach(x => {
-        const t = getStatus(x).text;
-        if(!/READY TO ERECT|ERECTED/.test(t)) return;
-        const dates = [x.roadsideDate, x.excavationDate, x.draggingDate, x.erectionDate].filter(Boolean).sort();
-        const last = dates.pop();
-        if(!last) return;
-        const days = daysTo(last) * -1;
-        if(days > 14) stuck.push({ site: l.name, no: x.no, status: t, days });
-    }));
-    stuck.sort((a, b) => b.days - a.days);
-    const stuckBox = document.getElementById('wk-stuck');
-    if(stuckBox) stuckBox.innerHTML = stuck.length
-        ? stuck.map(x => '<div class="kv"><span>' + escapeHtml(x.site) + ' · ' + escapeHtml(x.no) + ' · ' + escapeHtml(x.status) + '</span><b>' + x.days + ' araw</b></div>').join('')
-        : '<p class="small-note">Walang structure na lampas 14 araw sa Ready to erect o Erected.</p>';
-
-    const unsigned = pos.filter(p => !p.signature);
-    document.getElementById('wk-po').innerHTML = unsigned.length
-        ? unsigned.map(p => '<div class="kv"><span>' + escapeHtml(p.poNo) + ' · ' + escapeHtml(p.worker || '-') + ' · ' + fmtDate(p.date) + '</span><b>' + peso(p.amount) + '</b></div>').join('')
-        : '<p class="small-note">Lahat ng PO ay napirmahan na.</p>';
-}
-
-// ----- Export sa Excel: Structures, POs, Biyahe, at Shutdown (isang file, apat na sheet) -----
-// Print ng Full Report: landscape A4, nakasentro, buong columns ang makikita
 function printReport() {
     document.body.classList.add('print-report');
     window.addEventListener('afterprint', () => document.body.classList.remove('print-report'), { once: true });
@@ -2085,7 +2021,24 @@ function exportExcel() {
 }
 
 // ----- Export ng structure list ng isang site: Excel at PDF (A4 portrait) -----
+// Mga kolum ng export para sa 230 kV at 350 kV: L1 at L2, bawat isa may status at mga hakbang lang nila
+const TOWER_KV_HEAD = ['Structure', 'Type', 'Suspension / Tension', 'L1 Status', 'L1 Hauling roadside', 'L1 Hauling to site', 'L1 Transfer', 'L2 Status', 'L2 Hauling roadside', 'L2 Hauling to site', 'L2 Transfer', 'Remarks'];
+function isTowerSite(lineId) { const k = (lines.find(l => l.id === lineId) || {}).kv; return k === '230' || k === '350'; }
+function siteHeadOf(lineId) { return isTowerSite(lineId) ? TOWER_KV_HEAD : SITE_HEAD; }
+function towerLineCells(st, ln, kv) {
+    const l = (st.l230 || {})[ln] || {};
+    if(!l.sel) return ['—', '', '', ''];
+    const d = k => (l[k] && l[k].date) || '';
+    const transfer = kv === '350' ? d('tr') : [d('alpha'), d('bravo'), d('charlie')].filter(Boolean).sort().pop() || '';
+    return [l230Status(st, ln), d('roadside'), d('toSite'), transfer];
+}
+function siteStructRowsTower(lineId) {
+    const kv = (lines.find(l => l.id === lineId) || {}).kv;
+    return (data[lineId] || []).slice().sort((a, b) => String(a.no).localeCompare(String(b.no), undefined, { numeric: true })).map(st =>
+        [st.no, st.type || '', st.susTen || '', ...towerLineCells(st, 'l1', kv), ...towerLineCells(st, 'l2', kv), st.remarks || '']);
+}
 function siteStructRows(lineId) {
+    if(isTowerSite(lineId)) return siteStructRowsTower(lineId);
     return (data[lineId] || []).slice().sort((a, b) => String(a.no).localeCompare(String(b.no), undefined, { numeric: true })).map(x => {
         const transfer = [x.transferAlphaDate, x.transferBravoDate, x.transferCharlieDate].filter(Boolean).sort().pop() || '';
         return [x.no, x.type, parseInt(x.poles, 10) || 0, x.roadsideDate || '', x.excavationDate || '', x.draggingDate || '', x.anchorDate || '', x.erectionDate || '', transfer, x.retrievalDate || '', x.remarks || ''];
@@ -2098,8 +2051,8 @@ function exportSiteExcel(lineId) {
     const rows = siteStructRows(lineId);
     if(!rows.length) { alertMsg('Wala pang structure sa site na ito.'); return; }
     const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.aoa_to_sheet([SITE_HEAD].concat(rows));
-    ws['!cols'] = [14, 10, 8, 13, 13, 13, 13, 13, 13, 13, 26].map(w => ({ wch: w }));
+    const ws = XLSX.utils.aoa_to_sheet([siteHeadOf(lineId)].concat(rows));
+    ws['!cols'] = siteHeadOf(lineId).map(h => ({ wch: /Remarks/.test(h) ? 26 : 13 }));
     XLSX.utils.book_append_sheet(wb, ws, 'Structures');
     XLSX.writeFile(wb, 'Structure_' + siteName(lineId).replace(/[^\w\-]+/g, '_') + '_' + todayISO() + '.xlsx');
 }
@@ -2107,7 +2060,7 @@ function exportSitePdf(lineId) {
     const rows = siteStructRows(lineId);
     if(!rows.length) { alertMsg('Wala pang structure sa site na ito.'); return; }
     if(!window.jspdf || !window.jspdf.jsPDF) { alertMsg('Hindi ma-load ang PDF. I-check ang internet at i-refresh ang page.'); return; }
-    const doc = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const doc = new window.jspdf.jsPDF({ orientation: isTowerSite(lineId) ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(13);
     doc.text('Listahan ng Structure: ' + siteName(lineId), 105, 16, { align: 'center' });
@@ -2115,11 +2068,11 @@ function exportSitePdf(lineId) {
     doc.setFontSize(9);
     doc.text('Petsa ng ulat: ' + todayISO() + '   |   Kabuuang structure: ' + rows.length, 105, 22, { align: 'center' });
     doc.autoTable({
-        head: [SITE_HEAD],
+        head: [siteHeadOf(lineId)],
         body: rows.map(r => r.map(v => String(v == null ? '' : v))),
         startY: 27,
         margin: { left: 10, right: 10 },
-        tableWidth: 190,
+        tableWidth: isTowerSite(lineId) ? 277 : 190,
         styles: { fontSize: 7, cellPadding: 1, overflow: 'linebreak', valign: 'middle' },
         headStyles: { fillColor: [11, 46, 79], textColor: 255, fontSize: 8, halign: 'center' },
         columnStyles: {
@@ -2994,18 +2947,27 @@ function buildDynamicSections() {
                         </div>
                     </div>` : ''}
                 </div>
-                <div style="margin-top:15px;">
-                                        <button class="primary" id="${line.id}-save-btn" onclick="saveStructure('${line.id}')">➕ Save Structure</button>
-                    <button class="secondary" id="${line.id}-cancel-btn" onclick="cancelEdit('${line.id}')" style="display:none;">❌ Cancel</button>
+                <div class="sl-actions">
+                    <button class="primary sl-btn" id="${line.id}-save-btn" onclick="saveStructure('${line.id}')">➕ Save Structure</button>
+                    <button class="secondary sl-btn" id="${line.id}-cancel-btn" onclick="cancelEdit('${line.id}')" style="display:none;">❌ Cancel</button>
                 </div>
             </div>
             
             <h3>📋 Structure List</h3>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-                <button type="button" class="secondary btn-sm" onclick="exportSiteExcel('${line.id}')">📥 Excel</button>
-                <button type="button" class="secondary btn-sm" onclick="exportSitePdf('${line.id}')">🖨️ PDF (A4)</button>
+            <div class="sl-toolbar">
+                <select id="${line.id}-filter" class="sl-filter" onchange="renderLineList('${line.id}')">
+                    <option value="">All status</option>
+                    <option value="NOT STARTED">Not started</option>
+                    <option value="IN PROGRESS">In progress</option>
+                    <option value="READY TO ERECT">Ready to erect</option>
+                    <option value="ERECTED">Erected</option>
+                    <option value="TRANSFERRED">Transferred</option>
+                    <option value="COMPLETED">Completed</option>
+                </select>
+                <button type="button" class="secondary sl-btn" onclick="exportSiteExcel('${line.id}')">📥 Excel</button>
+                <button type="button" class="secondary sl-btn" onclick="exportSitePdf('${line.id}')">🖨️ PDF</button>
             </div>
-            <p class="small-note">👉 I-scroll pakanan para makita ang lahat → | 🔁 = Napalitan ang numero/lokasyon</p>
+            <p class="small-note sl-note">→ Mag-scroll pakanan · 🔁 = napalitan ang numero</p>
             <div class="table-wrapper" id="${line.id}-list"></div>
         </section>`;
     });
@@ -3494,6 +3456,15 @@ function loadSteps() {
     refreshStageBadges();
 }
 function openSteps(lineId, id) {
+    const kv = (lines.find(l => l.id === lineId) || {}).kv;
+    if(kv === '230' || kv === '350') {
+        const pre = kv === '350' ? 't350' : 't230';
+        showTab(kv === '350' ? 'to350Page' : 'to230Page');
+        renderTo(kv);
+        const sel = document.getElementById(pre + '-site');
+        if(sel) { sel.value = lineId; renderTo(kv); }
+        return;
+    }
     showTab('stepsPage');
     document.getElementById('st-site').value = lineId;
     stepsFillStructs([id]);
@@ -3775,15 +3746,24 @@ function kvTag(l) {
     return ' <span style="display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;vertical-align:middle;color:#fff;background:' + (is230 ? '#7c3aed' : '#ff8a00') + '">' + (is230 ? '230 kV' : '69 kV') + '</span>';
 }
 // Listahan ng structure sa 230 kV: isang hilera kada structure, may kolum na L1 at L2
+// Palatandaan ng status: natapos (berde), nasa proseso (kahel), transfer (asul), hindi pa (kulay abo)
+function towerStatusStyle(status) {
+    const c = { 'COMPLETED': '#16a34a', 'TRANSFERRED': '#2563eb', 'IN PROGRESS': '#ea580c', 'NOT STARTED': '#64748b' }[status] || '#94a3b8';
+    return 'display:inline-block;padding:2px 8px;border-radius:999px;color:#fff;font-weight:700;font-size:11px;white-space:nowrap;background:' + c;
+}
+function towerStatusLabel(status) {
+    return ({ 'COMPLETED': '✅ COMPLETED', 'TRANSFERRED': '🚚 TRANSFERRED', 'IN PROGRESS': '🔄 IN PROGRESS', 'NOT STARTED': '⏳ NOT STARTED' })[status] || status;
+}
 function render230List(lineId) {
-    const list = sortedStructures(data[lineId] || []);
+    const fv = (document.getElementById(lineId + '-filter') || {}).value || '';
+    const list = sortedStructures(data[lineId] || []).filter(x => statusFilterOk(lineId, x, fv));
     if(!list.length) return '<p style="color:#888; text-align:center; padding:20px">No structure yet.</p>';
     const lineCell = (st, ln) => {
         const l = (st.l230 || {})[ln] || {};
         if(!l.sel) return '<td style="color:#94a3b8">—</td>';
         const d = (k, label) => '<div style="font-size:12px">' + label + ': ' + ((l[k] && l[k].date) ? fmtDate(l[k].date) : '-') +
             ((l[k] && l[k].by) ? ' <small>(' + escapeHtml(l[k].by) + ')</small>' : '') + '</div>';
-        return '<td style="white-space:normal;vertical-align:top"><span class="status" style="white-space:nowrap">' + l230Status(st, ln) + '</span>' +
+        return '<td style="white-space:normal;vertical-align:top"><span style="' + towerStatusStyle(l230Status(st, ln)) + '">' + towerStatusLabel(l230Status(st, ln)) + '</span>' +
             d('roadside', 'Roadside') + d('toSite', 'To site') + d('alpha', 'Alpha') + d('bravo', 'Bravo') + d('charlie', 'Charlie') + '</td>';
     };
     return '<div class="table-wrapper"><table style="min-width:900px;font-size:12px;table-layout:auto"><thead><tr><th style="white-space:nowrap">Struct No.</th><th style="white-space:nowrap">Type</th><th style="white-space:nowrap">Suspension / Tension</th><th style="min-width:190px">L1</th><th style="min-width:190px">L2</th><th style="min-width:170px">Actions</th></tr></thead><tbody>' +
@@ -3792,15 +3772,22 @@ function render230List(lineId) {
             '<td style="white-space:normal"><div style="display:flex;flex-wrap:wrap;gap:4px"><button class="edit-btn" style="padding:4px 8px" onclick="openSteps(\'' + lineId + '\', ' + st.id + ')">🔌 To Do</button> <button class="edit-btn" style="padding:4px 8px" onclick="editStructure(\'' + lineId + '\', ' + st.id + ')">✏️ Edit</button> <button class="btn-sm" onclick="deleteStructure(\'' + lineId + '\', ' + st.id + ')">🗑️</button></div></td></tr>').join('') +
         '</tbody></table></div>';
 }
+function statusFilterOk(lineId, x, fv) {
+    if(!fv) return true;
+    const kv = (lines.find(l => l.id === lineId) || {}).kv;
+    if(kv === '230' || kv === '350') return ['l1', 'l2'].some(ln => l230Status(x, ln) === fv);
+    return getStatus(x).text.includes(fv);
+}
 function renderLineList(lineId) {
     updateWorkersList();
-    const arr = data[lineId] || [];
+    const fv = (document.getElementById(lineId + '-filter') || {}).value || '';
+    const arr = (data[lineId] || []).filter(x => statusFilterOk(lineId, x, fv));
     const container = document.getElementById(lineId + '-list');
     
     if(!container) return;
     
     if(arr.length === 0) {
-        container.innerHTML = '<p style="color:#888; text-align:center; padding:20px">No structure yet.</p>';
+        container.innerHTML = '<p style="color:#888; text-align:center; padding:20px">' + (fv ? 'Walang structure sa filter na ito.' : 'No structure yet.') + '</p>';
         return;
     }
     if(['230', '350'].includes((lines.find(l => l.id === lineId) || {}).kv)) { container.innerHTML = render230List(lineId); return; }
@@ -3857,15 +3844,6 @@ function renderDashExtras() {
         ? '<strong>⚠️ ' + late.length + ' PO(s) unsigned for 7 days or more:</strong><br>' +
           late.map(p => escapeHtml(p.poNo) + ' (' + escapeHtml(p.worker || '-') + ') · ' + daysOld(p.date) + ' days').join('<br>')
         : '<span class="small-note">No PO is unsigned for more than 7 days. ✅</span>';
-    const stages = [['Roadside', 'roadsideDate'], ['Excavation', 'excavationDate'], ['Dragging', 'draggingDate'], ['Anchor/Lag', 'anchorDate'], ['Erection', 'erectionDate'], ['Transfer Alpha', 'transferAlphaDate'], ['Transfer Bravo', 'transferBravoDate'], ['Transfer Charlie', 'transferCharlieDate'], ['Retrieve', 'retrievalDate']];
-    const counts = stages.map(() => 0);
-    Object.values(data).forEach(list => (list || []).forEach(x => stages.forEach(([, f], i) => {
-        if(x[f]) { const n = daysOld(x[f]); if(n >= 0 && n < 7) counts[i]++; }
-    })));
-    const total = counts.reduce((a, b) => a + b, 0);
-    document.getElementById('dash-week').innerHTML =
-        '<div class="tile"><span>Total steps</span><b>' + total + '</b></div>' +
-        stages.map((st, i) => '<div class="tile"><span>' + st[0] + '</span><b>' + counts[i] + '</b></div>').join('');
 }
 // NEW markers: nakikita sa 5 pagbukas ng app, pagkatapos ay mawawala
 const NEW_VIEWS = 5;
@@ -4141,7 +4119,6 @@ function showTab(id) {
     if(id === 'pricesPage') { const d0 = document.querySelector('#pr-flat details.stage'); if(d0) d0.open = true; }
     if(id === 'poPage') renderPO();
     if(id === 'hwPage') { hwRender(); renderHwHistory(); }
-    if(id === 'weekPage') renderWeek();
     if(id === 'roadsidePage') renderRoadside();
     if(id === 'to230Page') render230();
     if(id === 'to350Page') render350();
