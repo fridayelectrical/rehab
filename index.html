@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>69kV Rehab Project Tracker</title>
+    <title>Transmission Line Project Tracker</title>
     <style>
 :root {--navy:#0b3a5e;--blue:#0a78b5;--blue-d:#065f90;--bg:#eaf0f6;--card:#fff;--soft:#f4f8fc;--line:#d9e2ec;--ink:#17283b;--mut:#62748a;--gold:#f5b400;--r:12px}
 * {box-sizing:border-box;font-family:"Segoe UI",Calibri,Roboto,Arial,sans-serif;margin:0;padding:0}
@@ -338,7 +338,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#ff8a00 !impor
 
 <header class="appbar">
     <button id="menu-btn" type="button" aria-label="Buksan ang menu" aria-expanded="false" aria-controls="main-nav" onclick="toggleMenu()"><span></span><span></span><span></span></button>
-    <div class="brand"><strong><img id="header-logo" alt="" style="height:34px;width:auto;vertical-align:middle;margin-right:6px"> 69kV Rehab Project</strong><small>Project Progress Tracker</small></div>
+    <div class="brand"><strong><img id="header-logo" alt="" style="height:34px;width:auto;vertical-align:middle;margin-right:6px"> Transmission Line Project</strong><small>Project Progress Tracker</small></div>
     <div id="page-title" class="page-title">📊 Dashboard</div>
     <button id="gs-btn" type="button" aria-label="Maghanap ng structure" onclick="gsToggle()">🔍</button>
     <div id="gs-panel" class="gs-panel" style="display:none">
@@ -351,7 +351,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#ff8a00 !impor
 
 <div class="container">
     <nav id="main-nav" aria-label="Menu">
-        <div class="nav-brand"><strong><img id="nav-logo" alt="" style="height:44px;width:auto;margin-bottom:4px"><br>69kV Rehab</strong><small>Project Progress Tracker</small></div>
+        <div class="nav-brand"><strong><img id="nav-logo" alt="" style="height:44px;width:auto;margin-bottom:4px"><br>Transmission Line</strong><small>Project Progress Tracker</small></div>
         <div class="nav-label">Main</div>
         <button class="active" onclick="showTab('dashboard')">📊 Dashboard</button>
         <button onclick="showTab('linesHub')">📍 Project Sites</button>
@@ -375,12 +375,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#ff8a00 !impor
         <h2>📊 Project Overview</h2>
         <div id="dash-lines"></div>
         <h3 class="sec-title">📊 OVERALL TOTALS</h3>
-        <div class="tiles">
-            <div class="tile"><span>Total Structures</span><b id="grand-structures">0</b></div>
-            <div class="tile"><span>Total Poles</span><b id="grand-poles">0</b></div>
-            <div class="tile"><span>Completed</span><b id="grand-cleared">0</b><small id="grand-cleared-poles" style="display:block;color:var(--mut);margin-top:4px"></small></div>
-            <div class="tile"><span>Remaining to do</span><b id="grand-remaining">0</b><small id="grand-remaining-poles" style="display:block;color:var(--mut);margin-top:4px"></small></div>
-        </div>
+        <div id="grand-totals"></div>
         <h3 class="sec-title">⏰ PO Reminders</h3>
         <div id="dash-po-remind" class="card"></div>
     </section>
@@ -542,18 +537,20 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#ff8a00 !impor
         <h2>💲 Prices</h2>
         <button type="button" id="pr-lock-btn" class="secondary" style="margin-bottom:10px" onclick="togglePriceLock()">🔓 I-lock ang presyo</button>
         <div class="card">
-            <h3>To Do prices</h3>
+            <h3 style="color:#c2410c">📝 69 kV</h3>
             <p class="small-note" style="margin:8px 0 12px">Ang <strong>Roadside, Excavation, Dragging</strong> ay may sariling presyo, at ang <strong>Anchor Screw / Lag</strong> ay presyo kada piraso. Pareho ito sa lahat ng Structure Type.</p>
             <div class="stages" id="pr-flat"></div>
-        <h3 style="margin-top:14px;color:#7c3aed">🔌 230 kV</h3>
-        <div id="pr-230"></div>
-        <h3 style="margin-top:14px;color:#0f766e">⚡ 350 kV DC</h3>
-        <div id="pr-350"></div>
-        </div>
-        <div class="card">
-            <h3>Price per Structure Type</h3>
-            <p class="small-note" style="margin:8px 0 12px">Pindutin ang Type para makita at ma-edit ang presyo ng <strong>Erection, Transfer (Alpha, Bravo, Charlie), at Retrieve</strong>. Nakasulat din doon ang kumpletong presyo ng isang structure mula Erection hanggang Retrieve.</p>
+            <h4 style="margin:16px 0 8px">Price per Structure Type</h4>
+            <p class="small-note" style="margin:8px 0 12px">Pindutin ang Type para makita at ma-edit ang presyo ng <strong>Erection, Transfer (A, B, C), at Retrieve</strong>. Nakasulat din doon ang kumpletong presyo ng isang structure mula Erection hanggang Retrieve.</p>
             <div class="stages" id="pr-types"></div>
+        </div>
+        <div class="card" style="margin-top:14px">
+            <h3 style="color:#7c3aed">🔌 230 kV</h3>
+            <div id="pr-230"></div>
+        </div>
+        <div class="card" style="margin-top:14px">
+            <h3 style="color:#0f766e">⚡ 350 kV DC</h3>
+            <div id="pr-350"></div>
         </div>
         <button class="primary" onclick="savePriceForm()">💾 Save Prices</button>
     </section>
@@ -607,12 +604,12 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#ff8a00 !impor
                         </details>
                         
                         <details class="stage" data-k="" onchange="stageBadge(this)">
-                            <summary>🔄 Transfer (Alpha / Bravo / Charlie)<span class="sbadge">Not yet</span></summary>
+                            <summary>🔄 Transfer (A / B / C)<span class="sbadge">Not yet</span></summary>
                             <div class="stage-body"><p class="small-note" style="margin-bottom:8px">I-check ang phase, ilagay ang petsa at ang gumawa. Kapag walang pangalan, hindi ito kasali sa billing.</p>
                                 <div class="phase-grid">
-                                    <div><label class="checkbox-item"><input type="checkbox" id="st-trans-alpha"> Alpha</label><input type="date" id="st-trans-alpha-date" aria-label="Alpha date"><select id="st-transferAlpha-by" class="worker-sel" style="margin-top:6px"></select></div>
-                                    <div><label class="checkbox-item"><input type="checkbox" id="st-trans-bravo"> Bravo</label><input type="date" id="st-trans-bravo-date" aria-label="Bravo date"><select id="st-transferBravo-by" class="worker-sel" style="margin-top:6px"></select></div>
-                                    <div><label class="checkbox-item"><input type="checkbox" id="st-trans-charlie"> Charlie</label><input type="date" id="st-trans-charlie-date" aria-label="Charlie date"><select id="st-transferCharlie-by" class="worker-sel" style="margin-top:6px"></select></div>
+                                    <div><label class="checkbox-item"><input type="checkbox" id="st-trans-alpha"> A</label><input type="date" id="st-trans-alpha-date" aria-label="Alpha date"><select id="st-transferAlpha-by" class="worker-sel" style="margin-top:6px"></select></div>
+                                    <div><label class="checkbox-item"><input type="checkbox" id="st-trans-bravo"> B</label><input type="date" id="st-trans-bravo-date" aria-label="Bravo date"><select id="st-transferBravo-by" class="worker-sel" style="margin-top:6px"></select></div>
+                                    <div><label class="checkbox-item"><input type="checkbox" id="st-trans-charlie"> C</label><input type="date" id="st-trans-charlie-date" aria-label="Charlie date"><select id="st-transferCharlie-by" class="worker-sel" style="margin-top:6px"></select></div>
                                 </div><button type="button" class="clear-stage" onclick="clearStage(this)">✖ Clear step</button></div>
                         </details>
                         <details class="stage" data-k="ret" onchange="stageBadge(this)">
@@ -829,7 +826,7 @@ function injectLoginCss() {
 function loginFormHtml(dismissable, note) {
   const logo = APP_LOGO_SRC
     ? '<img src="' + APP_LOGO_SRC + '" alt="Logo" style="height:90px;max-width:100%">'
-    : '<div class="lg-title">⚡ 69kV Rehab Project</div>';
+    : '<div class="lg-title">⚡ Transmission Line Project</div>';
   return '<div class="lg-card">' +
     '<div class="lg-logo">' + logo + '</div>' +
     '<div class="lg-sub">' + (note || 'Mag-login para magpatuloy') + '</div>' +
@@ -954,8 +951,8 @@ function cloudCount(raw) {
 const LOG_LABEL = { no: 'Structure', oldNo: 'Old No.', type: 'Type', poles: 'Poles', remarks: 'Remarks',
     roadsideDate: 'Roadside', roadsideBy: 'Roadside gumawa', excavationDate: 'Excavation', excavationBy: 'Excavation gumawa',
     draggingDate: 'Dragging', draggingBy: 'Dragging gumawa', erectionDate: 'Erection', erectionBy: 'Erection gumawa',
-    anchorDate: 'Anchor', anchorBy: 'Anchor gumawa', transferAlphaDate: 'Transfer Alpha', transferAlphaBy: 'Alpha gumawa',
-    transferBravoDate: 'Transfer Bravo', transferBravoBy: 'Bravo gumawa', transferCharlieDate: 'Transfer Charlie', transferCharlieBy: 'Charlie gumawa',
+    anchorDate: 'Anchor', anchorBy: 'Anchor gumawa', transferAlphaDate: 'Transfer A', transferAlphaBy: 'Alpha gumawa',
+    transferBravoDate: 'Transfer B', transferBravoBy: 'Bravo gumawa', transferCharlieDate: 'Transfer C', transferCharlieBy: 'Charlie gumawa',
     retrievalDate: 'Retrieve', retrievalBy: 'Retrieve gumawa', retrievalComplete: 'Retrieval complete', anchorQty: 'Anchor qty' };
 function logSnapshot() {
     const snap = {};
@@ -1071,7 +1068,7 @@ function sdStepOpen(lineId, shutdownId) {
         '<h3 style="margin:0 0 6px;color:#0b2e4f">🛠️ To Do ng shutdown ' + escapeHtml(fmtDate(sd.date)) + '</h3>' +
         '<p style="font-size:13px;color:#62748a;margin:0 0 10px">Lalagyan ng petsa at gumawa ang mga structure ng shutdown na ito na wala pang petsa sa hakbang na ito.</p>' +
         '<label>To Do</label><select id="sd-st-kind" style="width:100%;margin:4px 0 10px;padding:10px;font-size:15px">' +
-        '<option value="erection">Erection</option><option value="transfer">Transfer (Alpha, Bravo, Charlie)</option><option value="retrieval">Retrieve</option></select>' +
+        '<option value="erection">Erection</option><option value="transfer">Transfer (A, B, C)</option><option value="retrieval">Retrieve</option></select>' +
         '<label>Petsa</label><input type="date" id="sd-st-date" value="' + escapeHtml(sd.date) + '" style="width:100%;margin:4px 0 14px;padding:10px;font-size:15px;box-sizing:border-box">' +
         '<div id="sd-st-chk-wrap" style="display:none;margin:0 0 14px;padding:10px;border:1.5px solid #cbd5e1;border-radius:8px;background:#f8fafc"><label style="display:flex;gap:8px;align-items:center;font-size:15px;cursor:pointer"><input type="checkbox" id="sd-st-chk" style="width:18px;height:18px"> ✅ Kumpleto na (Completed), i-update sa Structure List</label></div>' +
         '<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="secondary" id="sd-st-cancel">Kanselahin</button><button type="button" class="primary" id="sd-st-ok">Ilagay</button></div>' +
@@ -1435,7 +1432,7 @@ let trips = JSON.parse(localStorage.getItem('proj_trips') || '{}') || {};
 function saveTrips() { lsSet('proj_trips', JSON.stringify(trips)); }
 let poEditId = null;
 function savePOs() { lsSet('proj_pos', JSON.stringify(pos)); }
-const STAGE_BY = [['Roadside','roadsideBy'],['Excavation','excavationBy'],['Dragging','draggingBy'],['Erection','erectionBy'],['Anchor/Lag','anchorBy'],['Transfer','transferBy'],['Transfer Alpha','transferAlphaBy'],['Transfer Bravo','transferBravoBy'],['Transfer Charlie','transferCharlieBy'],['Retrieve','retrievalBy']];
+const STAGE_BY = [['Roadside','roadsideBy'],['Excavation','excavationBy'],['Dragging','draggingBy'],['Erection','erectionBy'],['Anchor/Lag','anchorBy'],['Transfer','transferBy'],['Transfer A','transferAlphaBy'],['Transfer B','transferBravoBy'],['Transfer C','transferCharlieBy'],['Retrieve','retrievalBy']];
 function allWorkers() {
     const names = new Set(workers.map(w => w.trim()));
     Object.values(shutdowns).forEach(arr => (arr || []).forEach(sd => (sd.assignments || []).forEach(a => { if(a.worker) names.add(a.worker.trim()); })));
@@ -1455,9 +1452,9 @@ const STEP_DEFS = [
     { k: 'dragging', l: 'Dragging', by: 'draggingBy', done: x => !!x.draggingDate, pk: 'dragging' },
     { k: 'anchor', l: 'Anchor/Lag', by: 'anchorBy', done: x => !!x.anchorDate, pk: 'anchor' },
     { k: 'erection', l: 'Erection', by: 'erectionBy', done: x => !!x.erectionDate, pk: 'erection' },
-    { k: 'transferAlpha', l: 'Transfer Alpha', by: 'transferAlphaBy', legacy: 'transferBy', done: x => !!(x.transferAlpha && x.transferAlphaDate), pk: 'transferAlpha' },
-    { k: 'transferBravo', l: 'Transfer Bravo', by: 'transferBravoBy', legacy: 'transferBy', done: x => !!(x.transferBravo && x.transferBravoDate), pk: 'transferBravo' },
-    { k: 'transferCharlie', l: 'Transfer Charlie', by: 'transferCharlieBy', legacy: 'transferBy', done: x => !!(x.transferCharlie && x.transferCharlieDate), pk: 'transferCharlie' },
+    { k: 'transferAlpha', l: 'Transfer A', by: 'transferAlphaBy', legacy: 'transferBy', done: x => !!(x.transferAlpha && x.transferAlphaDate), pk: 'transferAlpha' },
+    { k: 'transferBravo', l: 'Transfer B', by: 'transferBravoBy', legacy: 'transferBy', done: x => !!(x.transferBravo && x.transferBravoDate), pk: 'transferBravo' },
+    { k: 'transferCharlie', l: 'Transfer C', by: 'transferCharlieBy', legacy: 'transferBy', done: x => !!(x.transferCharlie && x.transferCharlieDate), pk: 'transferCharlie' },
     { k: 'retrieval', l: 'Retrieve', by: 'retrievalBy', done: x => !!(x.retrievalDate || x.retrievalComplete), pk: 'retrieval' }
 ];
 const peso = v => '₱' + Number(v || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -1557,6 +1554,24 @@ function poBilled(worker) {
     }));
     return billed;
 }
+// Hauling roadside: singil kada biyahe o kada araw. Ang grupo ay mga tower na sabay sa parehong petsa at gumawa;
+// ang singil ng grupo ay hinahati sa mga tower nito, para hindi madoble.
+function roadShare(lineId, st, ln, worker) {
+    const kv = (lines.find(l => l.id === lineId) || {}).kv;
+    const obj = (kv === '350' ? prices.k350 : prices.k230) || {};
+    const me = ((st.l230 || {})[ln] || {}).roadside;
+    if(!me || !me.date || !sameName(me.by, worker)) return 0;
+    const members = sortedStructures(data[lineId] || []).filter(x => {
+        const r = ((x.l230 || {})[ln] || {}).roadside;
+        return (x.l230 || {})[ln] && x.l230[ln].sel && r && r.date === me.date && sameName(r.by, worker);
+    });
+    if(!members.length) return 0;
+    const first = members[0];
+    const trips = parseInt(((((first.l230 || {})[ln] || {}).roadside) || {}).trips, 10) || 1;
+    const sus = first.susTen || 'Suspension';
+    const total = obj.mode === 'day' ? (parseFloat(obj[sus + ':roadDay']) || 0) : trips * (parseFloat(obj[sus + ':roadTrip']) || 0);
+    return total / members.length;
+}
 function unitSteps(item, worker, lineId) {
     if(((lines.find(l => l.id === lineId) || {}).kv) === '350') {
         const out350 = [];
@@ -1567,8 +1582,9 @@ function unitSteps(item, worker, lineId) {
             K350.filter(x => x[0] !== 'extra400').forEach(([key, label]) => {
                 const st = l[key] || {};
                 if(!st.date || !sameName(st.by, worker)) return;
-                let price = parseFloat((prices.k350 || {})[sus + ':' + key]) || 0;
-                if(key === 'toSite' && item.insul === '400kN') price += parseFloat((prices.k350 || {})[sus + ':extra400']) || 0;
+                const pk = (kk) => parseFloat((prices.k350 || {})[sus + ':' + ln + ':' + kk] ?? (prices.k350 || {})[sus + ':' + kk]) || 0;
+                let price = key === 'roadside' ? roadShare(lineId, item, ln, worker) : pk(key);
+                if(key === 'toSite' && item.insul === '400kN') price += pk('extra400');
                 out350.push({ k: 'l230:' + ln + ':' + key, base: 'l230', l: ln.toUpperCase() + ' · ' + label + (item.insul ? ' (' + item.insul + ')' : ''), price });
             });
         });
@@ -1581,7 +1597,7 @@ function unitSteps(item, worker, lineId) {
             if(!l.sel) return;
             K230.forEach(([key, label]) => {
                 const st = l[key] || {};
-                if(st.date && sameName(st.by, worker)) out230.push({ k: 'l230:' + ln + ':' + key, base: 'l230', l: ln.toUpperCase() + ' · ' + label, price: parseFloat((prices.k230 || {})[(item.susTen || 'Suspension') + ':' + key]) || 0 });
+                if(st.date && sameName(st.by, worker)) out230.push({ k: 'l230:' + ln + ':' + key, base: 'l230', l: ln.toUpperCase() + ' · ' + label, price: key === 'roadside' ? roadShare(lineId, item, ln, worker) : (parseFloat((prices.k230 || {})[(item.susTen || 'Suspension') + ':' + key]) || 0) });
             });
         });
         return out230;
@@ -1642,7 +1658,7 @@ function poCalc() {
 }
 // ----- Mga hakbang na sisingilin sa PO na ito -----
 let poStepSel = null;
-function stepSelected(base) { if(String(base).indexOf('l230') === 0) return !poStepSel || poStepSel.has('l230'); return !poStepSel || poStepSel.has(base); }
+function stepSelected(base) { if(String(base).indexOf('l230') === 0) return true; return !poStepSel || poStepSel.has(base); }
 function renderPoStepPick() {
     const box = document.getElementById('po-steps-pick');
     if(!box) return;
@@ -1837,7 +1853,7 @@ function poDocHtml(po, draft) {
             tripSites[name].map(it => { t += it.amount || 0; return '<tr><td>' + fmtDate(it.tripDate) + '</td><td>' + escapeHtml(it.tripBy) + '</td><td>' + it.tripPoles + (it.tripNos ? '<br><small>' + escapeHtml(it.tripNos) + '</small>' : '') + '</td><td class="r">' + peso(it.amount) + '</td></tr>'; }).join('') +
             '<tr class="sub"><td colspan="3" class="r">Subtotal — ' + escapeHtml(name) + ' (biyahe)</td><td class="r">' + peso(t) + '</td></tr></tbody></table>';
     });
-    return '<div class="po-head"><div><h1>PURCHASE ORDER</h1><small>69kV Rehab Project</small></div>' +
+    return '<div class="po-head"><div><h1>PURCHASE ORDER</h1><small>Transmission Line Project</small></div>' +
       '<table class="po-meta"><tr><td>PO No.</td><td>:</td><td class="v po-red">' + escapeHtml(po.poNo || '—') + '</td></tr>' +
       '<tr><td>Date</td><td>:</td><td class="v">' + (po.date ? fmtDate(po.date) : '—') + '</td></tr>' +
       '<tr><td>Subcon</td><td>:</td><td class="v">' + escapeHtml(po.worker || '—') + '</td></tr></table></div>' +
@@ -2132,7 +2148,7 @@ async function clearAllData() {
 
 // ----- Backup / Restore -----
 function buildBackup() {
-    const out = { app: '69kV Rehab Tracker', savedAt: new Date().toISOString(), data: {} };
+    const out = { app: 'Transmission Line Tracker', savedAt: new Date().toISOString(), data: {} };
     for(let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
         if(k && k.startsWith('proj_')) out.data[k] = localStorage.getItem(k);
@@ -2150,7 +2166,7 @@ function backupDownload() {
 async function restoreFromText(txt) {
     let obj = null;
     try { obj = JSON.parse(String(txt || '').trim()); } catch(e) { obj = null; }
-    if(!obj || obj.app !== '69kV Rehab Tracker' || !obj.data) { alertMsg('Hindi tamang backup.'); return; }
+    if(!obj || !['Transmission Line Tracker', '69kV Rehab Tracker'].includes(obj.app) || !obj.data) { alertMsg('Hindi tamang backup.'); return; }
     if(!await askOk('Papalitan ng backup ang LAHAT ng kasalukuyang data.\nPetsa ng backup: ' + (obj.savedAt || '-') + '\n\nTuloy?')) return;
     Object.keys(localStorage).filter(k => k.startsWith('proj_')).forEach(k => localStorage.removeItem(k));
     Object.keys(obj.data).forEach(k => { if(k.startsWith('proj_')) lsSet(k, obj.data[k]); });
@@ -2199,7 +2215,7 @@ async function deletePO(id) {
 }
 const PRICE_TYPES = ['B','C','D','E','HT','HS','3T','3C','3D'];
 const FLAT_PRICES = [['roadside','🚚 Roadside','Presyo kada biyahe (₱)'],['excavation','⛏️ Excavation','Price per pole (₱)'],['dragging','🪢 Dragging','Price per pole (₱)'],['anchor','🔩 Anchor Screw / Lag','Price per piece (₱)']];
-const TYPE_STEPS = [['erection','🏗️ Erection (price per pole)'],['transferAlpha','🔄 Transfer Alpha'],['transferBravo','🔄 Transfer Bravo'],['transferCharlie','🔄 Transfer Charlie'],['retrieval','📦 Retrieve Pole']];
+const TYPE_STEPS = [['erection','🏗️ Erection (price per pole)'],['transferAlpha','🔄 Transfer A'],['transferBravo','🔄 Transfer B'],['transferCharlie','🔄 Transfer C'],['retrieval','📦 Retrieve Pole']];
 let prices = { flat: {}, types: {} };
 try {
     const v5 = JSON.parse(localStorage.getItem('proj_prices_v5') || 'null');
@@ -2227,13 +2243,36 @@ function togglePriceLock() {
     applyPriceLock();
 }
 // ----- Presyo ng 230 kV: hiwalay sa 69 kV, kada tower kada hakbang kada linya -----
-const K230 = [['roadside', 'Hauling insulator (roadside)'], ['toSite', 'Hauling insulator to site'], ['alpha', 'Change Alpha'], ['bravo', 'Change Bravo'], ['charlie', 'Change Charlie']];
+const K230 = [['roadside', 'Hauling insulator (roadside)'], ['toSite', 'Hauling insulator to site'], ['alpha', 'Replacement insulator A'], ['bravo', 'Replacement insulator B'], ['charlie', 'Replacement insulator C']];
+const ROAD_OPTS = '<option value="trip">Kada biyahe</option><option value="day">Kada araw</option>';
+function roadPriceBlock(kv, obj, sus) {
+    return '<div style="display:grid;grid-template-columns:1fr 130px;gap:8px;align-items:center;margin-bottom:8px"><label>Hauling roadside (₱ kada biyahe)</label>' +
+        '<input type="number" min="0" step="0.01" value="' + (obj[sus + ':roadTrip'] ?? '') + '" oninput="setPriceKv(\'' + kv + '\', \'' + sus + ':roadTrip\', this.value)"></div>' +
+        '<div style="display:grid;grid-template-columns:1fr 130px;gap:8px;align-items:center;margin-bottom:8px"><label>Hauling roadside (₱ kada araw)</label>' +
+        '<input type="number" min="0" step="0.01" value="' + (obj[sus + ':roadDay'] ?? '') + '" oninput="setPriceKv(\'' + kv + '\', \'' + sus + ':roadDay\', this.value)"></div>';
+}
+function roadModeBlock(kv, obj) {
+    return '<div style="display:grid;grid-template-columns:1fr 150px;gap:8px;align-items:center;margin-bottom:12px"><label><strong>Paano sisingilin ang hauling roadside</strong></label>' +
+        '<select onchange="setRoadMode(\'' + kv + '\', this.value)">' + ROAD_OPTS.replace('value="' + (obj.mode || 'trip') + '"', 'value="' + (obj.mode || 'trip') + '" selected') + '</select></div>';
+}
+function setPriceKv(kv, key, v) {
+    const o = kv === '350' ? 'k350' : 'k230';
+    prices[o] = prices[o] || {};
+    prices[o][key] = parseFloat(v) || 0;
+    lsSet('proj_prices_v5', JSON.stringify(prices));
+}
+function setRoadMode(kv, mode) {
+    const o = kv === '350' ? 'k350' : 'k230';
+    prices[o] = prices[o] || {};
+    prices[o].mode = mode;
+    lsSet('proj_prices_v5', JSON.stringify(prices));
+}
 function renderPrices230() {
     const box = document.getElementById('pr-230');
     if(!box) return;
     prices.k230 = prices.k230 || {};
     box.innerHTML = '<p class="small-note">Presyo kada tower, kada linya (L1 o L2), kada hakbang. Magkaiba ang presyo ng Suspension at Tension.</p>' +
-        ['Suspension', 'Tension'].map(sus => '<h4 style="margin:10px 0 6px">' + sus + '</h4>' + K230.map(([k, label]) =>
+        roadModeBlock('230', prices.k230) + ['Suspension', 'Tension'].map(sus => '<h4 style="margin:10px 0 6px">' + sus + '</h4>' + roadPriceBlock('230', prices.k230, sus) + K230.filter(([k]) => k !== 'roadside').map(([k, label]) =>
             '<div style="display:grid;grid-template-columns:1fr 130px;gap:8px;align-items:center;margin-bottom:8px"><label>' + label + ' (₱)</label>' +
             '<input type="number" min="0" step="0.01" value="' + (prices.k230[sus + ':' + k] ?? '') + '" oninput="setPrice230(\'' + sus + ':' + k + '\', this.value)"></div>').join('')).join('');
     applyPriceLock();
@@ -2249,10 +2288,12 @@ function renderPrices350() {
     const box = document.getElementById('pr-350');
     if(!box) return;
     prices.k350 = prices.k350 || {};
-    box.innerHTML = '<p class="small-note">Presyo kada tower, kada linya (L1 o L2). Ang dagdag para sa 400 kN ay idinaragdag sa hauling to site ng 400 kN na insulator.</p>' +
-        ['Suspension', 'Tension'].map(sus => '<h4 style="margin:10px 0 6px">' + sus + '</h4>' + K350.map(([k, label]) =>
-            '<div style="display:grid;grid-template-columns:1fr 130px;gap:8px;align-items:center;margin-bottom:8px"><label>' + label + ' (₱)</label>' +
-            '<input type="number" min="0" step="0.01" value="' + (prices.k350[sus + ':' + k] ?? '') + '" oninput="setPrice350(\'' + sus + ':' + k + '\', this.value)"></div>').join('')).join('');
+    const val = key => (prices.k350[key] ?? '');
+    box.innerHTML = '<p class="small-note">Presyo kada tower, hiwalay para sa L1 at L2. Ang dagdag para sa 400 kN ay idinaragdag sa hauling to site ng 400 kN na insulator.</p>' +
+        roadModeBlock('350', prices.k350) + ['Suspension', 'Tension'].map(sus => '<h4 style="margin:12px 0 6px">' + sus + '</h4>' + roadPriceBlock('350', prices.k350, sus) +
+            ['l1', 'l2'].map(ln => '<div style="font-weight:700;margin:8px 0 4px;color:#0f766e">' + ln.toUpperCase() + '</div>' + K350.filter(([k]) => k !== 'roadside').map(([k, label]) =>
+                '<div style="display:grid;grid-template-columns:1fr 130px;gap:8px;align-items:center;margin-bottom:8px"><label>' + label + ' (₱)</label>' +
+                '<input type="number" min="0" step="0.01" value="' + val(sus + ':' + ln + ':' + k) + '" oninput="setPrice350(\'' + sus + ':' + ln + ':' + k + '\', this.value)"></div>').join('')).join('')).join('');
     applyPriceLock();
 }
 function setPrice350(key, v) {
@@ -3104,7 +3145,7 @@ document.addEventListener('change', function(e) {
 // ----- Roadside Hauling: bawat biyahe ay may petsa, gumawa, at dami ng poste; sinisingil ayon sa bilang ng biyahe -----
 // ----- 230kV To Do: L1 at L2 ay magkahiwalay ang petsa, gumawa, at status -----
 const L350_STEPS = [['roadside', 'Hauling insulator (roadside)'], ['toSite', 'Hauling insulator to site'], ['tr', 'Transfer (kada linya)']];
-const L230_STEPS = [['roadside', 'Hauling insulator (roadside)'], ['toSite', 'Hauling insulator to site'], ['alpha', 'Change Alpha'], ['bravo', 'Change Bravo'], ['charlie', 'Change Charlie']];
+const L230_STEPS = [['roadside', 'Hauling insulator (roadside)'], ['toSite', 'Hauling insulator to site'], ['alpha', 'Replacement insulator A'], ['bravo', 'Replacement insulator B'], ['charlie', 'Replacement insulator C']];
 function l230Status(st, ln) {
     const l = (st.l230 || {})[ln] || {};
     if(!l.sel) return '—';
@@ -3164,10 +3205,10 @@ function renderTo(kv) {
             return '<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #cbd5e1"><strong>' + lbl + '</strong>' +
                 (st.kvSite === '350' ? L350_STEPS : L230_STEPS).map(([key, label]) => {
                     const v = (sel[ln] || {})[key] || {};
-                    return '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:6px;align-items:center">' +
+                    return '<div style="display:grid;grid-template-columns:' + (key === 'roadside' ? '1fr 1fr 1fr 74px' : '1fr 1fr 1fr') + ';gap:6px;margin-top:6px;align-items:center">' +
                         '<small>' + label + '</small>' +
                         '<input type="date" value="' + escapeHtml(v.date || '') + '" onchange="l230Set(\'' + st.id + '\', \'' + ln + '\', \'' + key + '\', \'date\', this.value)">' +
-                        '<select onchange="l230Set(\'' + st.id + '\', \'' + ln + '\', \'' + key + '\', \'by\', this.value)">' + workerOpts(v.by || '') + '</select></div>';
+                        '<select onchange="l230Set(\'' + st.id + '\', \'' + ln + '\', \'' + key + '\', \'by\', this.value)">' + workerOpts(v.by || '') + '</select>' + (key === 'roadside' ? '<input type="number" min="1" step="1" title="Bilang ng biyahe" placeholder="Biyahe" value="' + escapeHtml(v.trips || '') + '" onchange="l230Set(\'' + st.id + '\', \'' + ln + '\', \'roadside\', \'trips\', this.value)">' : '') + '</div>';
                 }).join('') + '</div>';
         }).join('');
         return '<div class="card" style="margin-bottom:10px">' + head + rows + '</div>';
@@ -3576,7 +3617,7 @@ function saveSteps() {
     const { items } = stepsSelected();
     if(!items.length) { alertMsg('Pumili muna ng structure.'); return; }
     const v = id => document.getElementById(id).value;
-    const pairs = [['Alpha', 'st-trans-alpha'], ['Bravo', 'st-trans-bravo'], ['Charlie', 'st-trans-charlie']];
+    const pairs = [['A', 'st-trans-alpha'], ['B', 'st-trans-bravo'], ['C', 'st-trans-charlie']];
     for(const [name, id] of pairs) {
         const ck = document.getElementById(id).checked, dt = v(id + '-date');
         if(ck && !dt) { alertMsg('Pumili ng petsa para sa ' + name + '.'); return; }
@@ -3659,9 +3700,9 @@ function fmtDate(d) {
 // === FORMAT TRANSFER TYPES ===
 function fmtTransfer(item) {
     let types = [];
-    if(item.transferAlpha) types.push('Alpha (' + fmtDate(item.transferAlphaDate) + ')');
-    if(item.transferBravo) types.push('Bravo (' + fmtDate(item.transferBravoDate) + ')');
-    if(item.transferCharlie) types.push('Charlie (' + fmtDate(item.transferCharlieDate) + ')');
+    if(item.transferAlpha) types.push('A (' + fmtDate(item.transferAlphaDate) + ')');
+    if(item.transferBravo) types.push('B (' + fmtDate(item.transferBravoDate) + ')');
+    if(item.transferCharlie) types.push('C (' + fmtDate(item.transferCharlieDate) + ')');
     return types.length > 0 ? types.join(', ') : '-';
 }
 
@@ -3764,7 +3805,7 @@ function render230List(lineId) {
         const d = (k, label) => '<div style="font-size:12px">' + label + ': ' + ((l[k] && l[k].date) ? fmtDate(l[k].date) : '-') +
             ((l[k] && l[k].by) ? ' <small>(' + escapeHtml(l[k].by) + ')</small>' : '') + '</div>';
         return '<td style="white-space:normal;vertical-align:top"><span style="' + towerStatusStyle(l230Status(st, ln)) + '">' + towerStatusLabel(l230Status(st, ln)) + '</span>' +
-            d('roadside', 'Roadside') + d('toSite', 'To site') + d('alpha', 'Alpha') + d('bravo', 'Bravo') + d('charlie', 'Charlie') + '</td>';
+            d('roadside', 'Roadside') + d('toSite', 'To site') + d('alpha', 'Replacement A') + d('bravo', 'Replacement B') + d('charlie', 'Replacement C') + '</td>';
     };
     return '<div class="table-wrapper"><table style="min-width:900px;font-size:12px;table-layout:auto"><thead><tr><th style="white-space:nowrap">Struct No.</th><th style="white-space:nowrap">Type</th><th style="white-space:nowrap">Suspension / Tension</th><th style="min-width:190px">L1</th><th style="min-width:190px">L2</th><th style="min-width:170px">Actions</th></tr></thead><tbody>' +
         list.map(st => '<tr><td><strong>' + escapeHtml(st.no) + '</strong></td><td>' + escapeHtml(st.type || '') + '</td><td>' + escapeHtml(st.susTen || '-') + '</td>' +
@@ -4009,10 +4050,24 @@ function updateDashboard() {
         if(box) box.innerHTML = '<p style="color:#d32f2f;padding:12px">Hindi ma-display ang Project Overview. Error: ' + escapeHtml(e && e.message ? e.message : String(e)) + '</p>';
     }
 }
+// Kabuuan ng bawat voltage, hiwalay: 69 kV, 230 kV, at 350 kV DC
+function grandTotalsHtml(g) {
+    const sets = [['69', '📝 69 kV', '#c2410c', 'Poles'], ['230', '🔌 230 kV', '#7c3aed', 'Towers'], ['350', '⚡ 350 kV DC', '#0f766e', 'Towers']];
+    return sets.filter(([k]) => lines.some(l => (l.kv === '230' || l.kv === '350' ? l.kv : '69') === k)).map(([k, label, color, unit]) => {
+        const x = g[k];
+        return '<h4 style="color:' + color + ';margin:12px 0 6px">' + label + '</h4><div class="tiles">' +
+            '<div class="tile"><span>Total Structures</span><b>' + x.s + '</b></div>' +
+            '<div class="tile"><span>Total ' + unit + '</span><b>' + x.p + '</b></div>' +
+            '<div class="tile"><span>Completed</span><b>' + x.c + '</b><small style="display:block;color:var(--mut);margin-top:4px">' + x.cp + ' ' + unit.toLowerCase() + '</small></div>' +
+            '<div class="tile"><span>Remaining to do</span><b>' + (x.s - x.c) + '</b><small style="display:block;color:var(--mut);margin-top:4px">' + (x.p - x.cp) + ' ' + unit.toLowerCase() + '</small></div>' +
+            '</div>';
+    }).join('') || '<p class="small-note">Wala pang project site.</p>';
+}
 function updateDashboardCore() {
     try { renderDashExtras(); } catch(e) { console.error('[dash-extras]', e); }
     const dashContainer = document.getElementById('dash-lines');
-    let gStructs = 0, gPoles = 0, gCleared = 0, gClearedPoles = 0;
+    const kvKey = l => (l.kv === '230' || l.kv === '350') ? l.kv : '69';
+    const gByKv = { '69': { s: 0, p: 0, c: 0, cp: 0 }, '230': { s: 0, p: 0, c: 0, cp: 0 }, '350': { s: 0, p: 0, c: 0, cp: 0 } };
     const ribbon = (n, lid, key) => n ? ' <span class="ribbon" role="button" style="cursor:pointer" onclick="newOpenFromDash(\'' + lid + '\', \'' + key + '\')">' + n + ' NEW</span>' : '';
     const kv = (k, v, cls, rib) => '<div class="kv' + (cls ? ' ' + cls : '') + '"><span>' + k + '</span>' + (rib ? '<span class="kv-val"><b>' + v + '</b>' + rib + '</span>' : '<b>' + v + '</b>') + '</div>';
 
@@ -4029,7 +4084,8 @@ function updateDashboardCore() {
         const roadPoles = items.reduce((a, i) => a + (i.roadsidePoles ? i.roadsidePoles.filter(u => u && u.date).length : (i.roadsideDate ? (parseInt(i.poles, 10) || 0) : 0)), 0);
         const sdDone = (shutdowns[line.id] || []).length;
         const sdPlanned = parseInt(line.totalShutdowns) || 0;
-        gStructs += items.length; gPoles += polesPlaced; gCleared += cleared; gClearedPoles += clearedPoles;
+        const gk = gByKv[kvKey(line)];
+        gk.s += items.length; gk.p += polesPlaced; gk.c += items.filter(i => isTowerDone(line, i)).length; gk.cp += clearedPoles;
 
         const tgt = targetPolesOf(line.id);
         const pct = sitePct(line);
@@ -4060,12 +4116,7 @@ function updateDashboardCore() {
     }
 
     dashContainer.innerHTML = html;
-    document.getElementById('grand-structures').textContent = gStructs;
-    document.getElementById('grand-poles').textContent = gPoles;
-    document.getElementById('grand-cleared').textContent = gCleared;
-    document.getElementById('grand-cleared-poles').textContent = gClearedPoles + ' poles';
-    document.getElementById('grand-remaining').textContent = gStructs - gCleared;
-    document.getElementById('grand-remaining-poles').textContent = (gPoles - gClearedPoles) + ' poles';
+    document.getElementById('grand-totals').innerHTML = grandTotalsHtml(gByKv);
 
     renderReport();
 }

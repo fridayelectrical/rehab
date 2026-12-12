@@ -1,6 +1,6 @@
 {
-  "name": "69kV Rehab Project Tracker",
-  "short_name": "69kV Rehab",
+  "name": "Transmission Line Project Tracker",
+  "short_name": "Transmission Line",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
